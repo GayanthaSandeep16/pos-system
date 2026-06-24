@@ -216,7 +216,7 @@ export async function POST(request: Request) {
         entityId: createdParkedSale.id,
         description: `Saved ${getParkedSaleTypeLabel(createdParkedSale.type).toLowerCase()} for ${session.user.name ?? session.user.email ?? 'cashier'}.`,
         metadata: {
-          itemCount: createdParkedSale.items.reduce((sum, item) => sum + item.qty, 0),
+          itemCount: createdParkedSale.items.reduce((sum, item) => sum + Number(item.qty), 0),
           totalAmount: totals.totalAmount,
           type: createdParkedSale.type,
           quoteReference: createdParkedSale.quoteReference

@@ -80,7 +80,7 @@ export async function POST(
         entityId: parkedSale.id,
         description: `Loaded ${parkedSale.type === 'QUOTE' ? 'quote' : 'saved cart'} for ${parkedSale.cashier.name ?? parkedSale.cashier.email ?? 'cashier'}.`,
         metadata: {
-          itemCount: parkedSale.items.reduce((sum, item) => sum + item.qty, 0),
+          itemCount: parkedSale.items.reduce((sum, item) => sum + Number(item.qty), 0),
           totalAmount: Number(parkedSale.totalAmount),
           type: parkedSale.type,
           quoteReference: parkedSale.quoteReference

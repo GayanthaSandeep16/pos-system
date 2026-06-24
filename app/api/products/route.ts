@@ -74,6 +74,8 @@ export async function GET() {
       include: {
         category: true,
         baseUnitOfMeasure: true,
+        attributes: { orderBy: { key: 'asc' } },
+        uomConversions: { include: { unitOfMeasure: true }, orderBy: { ratioToBase: 'asc' } },
         variants: {
           orderBy: { createdAt: 'asc' }
         },
@@ -292,12 +294,20 @@ export async function POST(request: Request) {
           price: payload.price,
           stockQty: payload.stockQty,
           reorderPoint: payload.reorderPoint,
+          location: normalizeText(payload.location),
+          rackNumber: normalizeText(payload.rackNumber),
           trackBatches: payload.trackBatches,
           trackExpiry: payload.trackExpiry,
           uomConversions: {
             create: normalizedConversions.map((conversion) => ({
               unitOfMeasureId: conversion.unitOfMeasureId,
               ratioToBase: conversion.ratioToBase
+            }))
+          },
+          attributes: {
+            create: payload.attributes.map((attr) => ({
+              key: attr.key.trim().toLowerCase(),
+              value: attr.value.trim()
             }))
           },
           variants: {
@@ -330,6 +340,7 @@ export async function POST(request: Request) {
             }
           },
           baseUnitOfMeasure: true,
+          attributes: { orderBy: { key: 'asc' } },
           uomConversions: {
             include: {
               unitOfMeasure: true

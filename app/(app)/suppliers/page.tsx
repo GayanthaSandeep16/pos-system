@@ -77,7 +77,8 @@ export default async function SuppliersPage() {
         }))}
         products={products.map((product) => ({
           ...product,
-          cost: product.cost.toString()
+          cost: product.cost.toString(),
+          stockQty: Number(product.stockQty)
         }))}
         supplierReturns={supplierReturns.map((supplierReturn) => serializeSupplierReturn(supplierReturn) as unknown as SupplierReturnView)}
         currencySymbol={settings?.currencySymbol ?? 'PHP '}

@@ -232,7 +232,7 @@ export async function receivePurchaseOrder({
   const productIds = [...new Set(purchase.items.map((item) => item.productId))];
   const products = await tx.product.findMany({
     where: { id: { in: productIds } },
-    select: { id: true, cost: true }
+    select: { id: true, cost: true, stockQty: true }
   });
   const productMap = new Map(products.map((product) => [product.id, product]));
 
@@ -242,7 +242,11 @@ export async function receivePurchaseOrder({
       throw new PurchaseOperationError('One or more received items no longer match this purchase.', 404);
     }
 
-    const remainingUnits = getPurchaseRemainingUnitQty(purchaseItem);
+    const remainingUnits = getPurchaseRemainingUnitQty({
+      qty: Number(purchaseItem.qty),
+      ratioToBase: Number(purchaseItem.ratioToBase),
+      receivedBaseQty: Number(purchaseItem.receivedBaseQty)
+    });
     if (entry.qtyReceived > remainingUnits) {
       throw new PurchaseOperationError(
         `Cannot receive more than the remaining quantity for ${purchaseItem.productName}.`
@@ -252,7 +256,7 @@ export async function receivePurchaseOrder({
     return {
       ...entry,
       purchaseItem,
-      baseQtyReceived: entry.qtyReceived * purchaseItem.ratioToBase
+      baseQtyReceived: entry.qtyReceived * Number(purchaseItem.ratioToBase)
     };
   });
 
@@ -282,7 +286,9 @@ export async function receivePurchaseOrder({
       item.id,
       {
         ...item,
-        receivedBaseQty: item.receivedBaseQty
+        qty: Number(item.qty),
+        ratioToBase: Number(item.ratioToBase),
+        receivedBaseQty: Number(item.receivedBaseQty)
       }
     ])
   );
@@ -293,16 +299,22 @@ export async function receivePurchaseOrder({
       throw new PurchaseOperationError('One or more products on this purchase no longer exist.', 404);
     }
 
-    const nextBaseCost = getBaseUnitCost(item.purchaseItem.unitCost, item.purchaseItem.ratioToBase);
-    if (Number(product.cost.toString()) !== nextBaseCost) {
+    const receiptBaseCost = getBaseUnitCost(item.purchaseItem.unitCost, Number(item.purchaseItem.ratioToBase));
+    const currentQty = Number(product.stockQty);
+    const totalQty = currentQty + item.baseQtyReceived;
+    const wacCost = totalQty > 0
+      ? roundCurrency((currentQty * Number(product.cost) + item.baseQtyReceived * receiptBaseCost) / totalQty)
+      : receiptBaseCost;
+
+    if (Number(product.cost.toString()) !== wacCost) {
       await tx.productCostHistory.create({
         data: {
           productId: item.purchaseItem.productId,
           previousCost: product.cost,
-          newCost: nextBaseCost,
+          newCost: wacCost,
           effectiveDate: receivedAt,
           changedByUserId: userId,
-          note: `Purchase ${purchase.purchaseNumber}`
+          note: `WAC update — Purchase ${purchase.purchaseNumber}`
         }
       });
     }
@@ -322,7 +334,7 @@ export async function receivePurchaseOrder({
         stockQty: {
           increment: item.baseQtyReceived
         },
-        cost: nextBaseCost
+        cost: wacCost
       }
     });
 

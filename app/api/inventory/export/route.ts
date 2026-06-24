@@ -40,7 +40,7 @@ export async function GET() {
       'Archived'
     ];
     const rows = products.map((product) => {
-      const level = getStockLevel(product.stockQty, product.reorderPoint, threshold);
+      const level = getStockLevel(Number(product.stockQty), Number(product.reorderPoint), threshold);
       return [
         product.name,
         product.sku,
@@ -48,8 +48,8 @@ export async function GET() {
         product.category?.name ?? 'Uncategorized',
         product.price.toString(),
         product.cost.toString(),
-        product.stockQty,
-        product.reorderPoint,
+        Number(product.stockQty),
+        Number(product.reorderPoint),
         stockLevelLabel(level),
         level === 'LOW_STOCK' || level === 'OUT_OF_STOCK' ? 'Yes' : 'No',
         product.isActive ? 'No' : 'Yes'

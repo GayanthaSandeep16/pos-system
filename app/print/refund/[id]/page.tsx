@@ -103,7 +103,7 @@ export default async function PrintAdjustmentReceiptPage({
             id: item.id,
             itemType: item.itemType,
             productName: item.productName,
-            qty: item.qty,
+            qty: Number(item.qty),
             unitPrice: item.unitPrice.toString(),
             lineTotal: item.lineTotal.toString(),
             disposition: item.disposition

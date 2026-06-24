@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const nextStock = product.stockQty + parsed.data.qtyChange;
+    const nextStock = Number(product.stockQty) + parsed.data.qtyChange;
     if (nextStock < 0) {
       return NextResponse.json(
         { error: 'Adjustment would create negative stock.' },

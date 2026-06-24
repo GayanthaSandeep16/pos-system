@@ -89,7 +89,8 @@ export async function PUT(request: Request) {
           openingFloatAmount: parsed.data.openingFloatAmount,
           salePrefix: parsed.data.salePrefix.trim().toUpperCase(),
           receiptPrefix: parsed.data.receiptPrefix.trim().toUpperCase(),
-          purchasePrefix: parsed.data.purchasePrefix.trim().toUpperCase()
+          purchasePrefix: parsed.data.purchasePrefix.trim().toUpperCase(),
+          loyaltyEnabled: parsed.data.loyaltyEnabled
         },
         create: {
           shopId,
@@ -121,7 +122,8 @@ export async function PUT(request: Request) {
           openingFloatAmount: parsed.data.openingFloatAmount,
           salePrefix: parsed.data.salePrefix.trim().toUpperCase(),
           receiptPrefix: parsed.data.receiptPrefix.trim().toUpperCase(),
-          purchasePrefix: parsed.data.purchasePrefix.trim().toUpperCase()
+          purchasePrefix: parsed.data.purchasePrefix.trim().toUpperCase(),
+          loyaltyEnabled: parsed.data.loyaltyEnabled
         }
       });
 

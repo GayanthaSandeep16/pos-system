@@ -27,6 +27,11 @@ type CheckoutProduct = {
     id: string;
     name: string;
   } | null;
+  uomConversions: Array<{
+    id: string;
+    ratioToBase: number;
+    unitOfMeasure: { id: string; name: string; code: string };
+  }>;
 };
 
 type CheckoutCustomer = {
@@ -66,6 +71,13 @@ export default async function CheckoutPage() {
         images: {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
           take: 1
+        },
+        uomConversions: {
+          include: {
+            unitOfMeasure: {
+              select: { id: true, name: true, code: true }
+            }
+          }
         }
       }
     }),
@@ -157,6 +169,12 @@ export default async function CheckoutPage() {
 
       <CheckoutClient
         products={products.flatMap<CheckoutProduct>((product) => {
+          const uomConversions = product.uomConversions.map((c) => ({
+            id: c.id,
+            ratioToBase: Number(c.ratioToBase),
+            unitOfMeasure: { id: c.unitOfMeasure.id, name: c.unitOfMeasure.name, code: c.unitOfMeasure.code }
+          }));
+
           if (product.variants.length) {
             return product.variants.map((variant) => ({
               id: variant.id,
@@ -167,7 +185,7 @@ export default async function CheckoutPage() {
               barcode: variant.barcode,
               sku: variant.sku,
               price: variant.priceOverride?.toString() ?? product.price.toString(),
-              stockQty: product.stockQty,
+              stockQty: Number(product.stockQty),
               categoryId: product.categoryId,
               imageUrl: product.images[0]?.imageUrl ?? null,
               category: product.category
@@ -175,7 +193,8 @@ export default async function CheckoutPage() {
                     id: product.category.id,
                     name: product.category.name
                   }
-                : null
+                : null,
+              uomConversions
             }));
           }
 
@@ -188,7 +207,7 @@ export default async function CheckoutPage() {
             barcode: product.barcode,
             sku: product.sku,
             price: product.price.toString(),
-            stockQty: product.stockQty,
+            stockQty: Number(product.stockQty),
             categoryId: product.categoryId,
             imageUrl: product.images[0]?.imageUrl ?? null,
             category: product.category
@@ -196,7 +215,8 @@ export default async function CheckoutPage() {
                   id: product.category.id,
                   name: product.category.name
                 }
-              : null
+              : null,
+            uomConversions
           }];
         })}
         categories={categories}
@@ -237,6 +257,7 @@ export default async function CheckoutPage() {
         receiptHeader={settings?.receiptHeader ?? null}
         receiptFooter={settings?.receiptFooter ?? null}
         receiptWidth={settings?.receiptWidth === '58mm' ? '58mm' : '80mm'}
+        loyaltyEnabled={settings?.loyaltyEnabled ?? true}
         initialParkedSales={parkedSales.map(serializeParkedSale)}
       />
     </div>

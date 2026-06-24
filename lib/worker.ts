@@ -124,7 +124,7 @@ async function dailySummary(jobId: string, shopId: string) {
     (sum, receipt) =>
       sum +
       receipt.items.reduce(
-        (receiptSum, item) => receiptSum + item.qtyReceived * Number(item.purchaseItem.unitCost.toString()),
+        (receiptSum, item) => receiptSum + Number(item.qtyReceived) * Number(item.purchaseItem.unitCost.toString()),
         0
       ),
     0

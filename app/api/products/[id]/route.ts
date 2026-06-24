@@ -96,6 +96,7 @@ export async function PATCH(
         },
         baseUnitOfMeasure: true,
         uomConversions: true,
+        attributes: { orderBy: { key: 'asc' } },
         variants: true,
         images: {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
@@ -169,7 +170,7 @@ export async function PATCH(
               array.findIndex((entry) => entry.unitOfMeasureId === conversion.unitOfMeasureId) === index
             );
 
-    if (parsed.data.stockQty !== undefined && parsed.data.stockQty !== existing.stockQty) {
+    if (parsed.data.stockQty !== undefined && parsed.data.stockQty !== Number(existing.stockQty)) {
       return NextResponse.json(
         { error: 'Change stock using inventory adjustments or purchases instead.' },
         { status: 400 }
@@ -389,6 +390,8 @@ export async function PATCH(
           cost: parsed.data.cost ?? existing.cost,
           price: parsed.data.price ?? existing.price,
           reorderPoint: parsed.data.reorderPoint ?? existing.reorderPoint,
+          location: parsed.data.location === undefined ? existing.location : normalizeText(parsed.data.location),
+          rackNumber: parsed.data.rackNumber === undefined ? existing.rackNumber : normalizeText(parsed.data.rackNumber),
           trackBatches: parsed.data.trackBatches ?? existing.trackBatches,
           trackExpiry: parsed.data.trackExpiry ?? existing.trackExpiry,
           uomConversions: {
@@ -420,6 +423,13 @@ export async function PATCH(
               sortOrder: image.sortOrder
             }))
           },
+          attributes: parsed.data.attributes !== undefined ? {
+            deleteMany: {},
+            create: parsed.data.attributes.map((attr) => ({
+              key: attr.key.trim().toLowerCase(),
+              value: attr.value.trim()
+            }))
+          } : undefined,
           isActive: parsed.data.isActive ?? existing.isActive
         },
         include: {
@@ -430,6 +440,7 @@ export async function PATCH(
             }
           },
           baseUnitOfMeasure: true,
+          attributes: { orderBy: { key: 'asc' } },
           uomConversions: {
             include: {
               unitOfMeasure: true

@@ -80,7 +80,7 @@ export default async function SaleDetailPage({
             <div className="space-y-2 rounded-2xl border border-stone-200 p-4">
               {sale.items.map((item) => (
                 <div key={item.id} className="flex justify-between">
-                  <span>{item.productName} x {item.qty}</span>
+                  <span>{item.productName} x {Number(item.qty)}</span>
                   <span>{money(item.lineTotal.toString(), currencySymbol)}</span>
                 </div>
               ))}
@@ -203,7 +203,7 @@ export default async function SaleDetailPage({
                 {adjustment.items.map((item) => (
                   <div key={item.id} className="rounded-[18px] border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
                     <div className="font-semibold text-stone-900">{item.productName}</div>
-                    <div className="mt-1">{item.itemType} / {item.disposition} / Qty {item.qty}</div>
+                    <div className="mt-1">{item.itemType} / {item.disposition} / Qty {Number(item.qty)}</div>
                     <div className="mt-1">{money(item.lineTotal.toString(), currencySymbol)}</div>
                   </div>
                 ))}

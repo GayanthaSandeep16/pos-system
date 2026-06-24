@@ -283,22 +283,22 @@ export async function POST(request: Request) {
         }
       }
 
-      productQtyTotals.set(item.productId, (productQtyTotals.get(item.productId) ?? 0) + item.qty);
+      productQtyTotals.set(item.productId, (productQtyTotals.get(item.productId) ?? 0) + Number(item.qty));
     }
 
     for (const [productId, qty] of productQtyTotals) {
       const product = productMap.get(productId);
       if (!product) continue;
 
-      if (product.stockQty < qty) {
+      if (Number(product.stockQty) < qty) {
         conflicts.push({
           type: 'INSUFFICIENT_STOCK',
           productId,
           variantId: null,
           productName: product.name,
           requestedQty: qty,
-          availableQty: product.stockQty,
-          message: `${product.name} has only ${product.stockQty} item(s) available.`
+          availableQty: Number(product.stockQty),
+          message: `${product.name} has only ${Number(product.stockQty)} item(s) available.`
         });
       }
     }

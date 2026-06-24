@@ -100,8 +100,8 @@ export default async function TransfersPage() {
         activeShopName={shop.name}
         currencySymbol={settings?.currencySymbol ?? 'PHP '}
         otherShops={otherShops}
-        sourceProducts={sourceProducts}
-        destinationProducts={destinationProducts}
+        sourceProducts={sourceProducts.map((p) => ({ ...p, stockQty: Number(p.stockQty) }))}
+        destinationProducts={destinationProducts.map((p) => ({ ...p, stockQty: Number(p.stockQty) }))}
         initialTransfers={stockTransfers.map((stockTransfer) => serializeStockTransfer(stockTransfer)) as unknown as StockTransferView[]}
       />
     </div>

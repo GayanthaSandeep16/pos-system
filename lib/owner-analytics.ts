@@ -245,7 +245,7 @@ function buildProductMetricMap(base: AnalyticsBase) {
         saleSubtotal > 0 ? roundCurrency((lineSubtotal / saleSubtotal) * saleDiscount) : 0;
       const netRevenue = roundCurrency(lineSubtotal - discountShare);
       const product = base.products.find((entry) => entry.id === item.productId);
-      const estimatedCost = roundCurrency(item.qty * Number(product?.cost ?? 0));
+      const estimatedCost = roundCurrency(Number(item.qty) * Number(product?.cost ?? 0));
       const marginSqueeze = roundCurrency(Math.max(estimatedCost - netRevenue, 0));
       const entry = metrics.get(item.productId) ?? {
         productId: item.productId,
@@ -257,7 +257,7 @@ function buildProductMetricMap(base: AnalyticsBase) {
         refundLeak: 0
       };
 
-      entry.soldQty += item.qty;
+      entry.soldQty += Number(item.qty);
       entry.revenue = roundCurrency(entry.revenue + netRevenue);
       entry.discountLeak = roundCurrency(entry.discountLeak + discountShare);
       entry.marginSqueeze = roundCurrency(entry.marginSqueeze + marginSqueeze);
@@ -284,8 +284,8 @@ function buildProductMetricMap(base: AnalyticsBase) {
           : 0;
       const sourceNetRevenue = roundCurrency(saleItemSubtotal - discountShare);
       const refundLeak =
-        item.saleItem.qty > 0
-          ? roundCurrency((sourceNetRevenue / item.saleItem.qty) * item.qty)
+        Number(item.saleItem.qty) > 0
+          ? roundCurrency((sourceNetRevenue / Number(item.saleItem.qty)) * Number(item.qty))
           : 0;
       const entry = metrics.get(item.productId) ?? {
         productId: item.productId,
@@ -312,13 +312,13 @@ function buildStockoutMap(base: AnalyticsBase) {
   for (const movement of base.inventoryMovements) {
     const list = movementMap.get(movement.productId) ?? [];
     list.push({
-      qtyChange: movement.qtyChange,
+      qtyChange: Number(movement.qtyChange),
       createdAt: movement.createdAt
     });
     movementMap.set(movement.productId, list);
     netChangeMap.set(
       movement.productId,
-      (netChangeMap.get(movement.productId) ?? 0) + movement.qtyChange
+      (netChangeMap.get(movement.productId) ?? 0) + Number(movement.qtyChange)
     );
   }
 
@@ -326,7 +326,7 @@ function buildStockoutMap(base: AnalyticsBase) {
 
   for (const product of base.products) {
     const movements = movementMap.get(product.id) ?? [];
-    let stockLevel = product.stockQty - (netChangeMap.get(product.id) ?? 0);
+    let stockLevel = Number(product.stockQty) - (netChangeMap.get(product.id) ?? 0);
     let stockouts = 0;
 
     for (const movement of movements) {
@@ -442,18 +442,20 @@ function computeSmartReorderSuggestions(base: AnalyticsBase) {
         : 7;
       // Sell-through uses sold units against sold-plus-current-stock because the schema
       // does not yet retain a branch-wide received-stock snapshot for each reporting date.
+      const stockQtyNum = Number(product.stockQty);
+      const reorderPointNum = Number(product.reorderPoint);
       const sellThroughPercent =
-        soldQty + product.stockQty > 0
-          ? roundCurrency((soldQty / (soldQty + product.stockQty)) * 100)
+        soldQty + stockQtyNum > 0
+          ? roundCurrency((soldQty / (soldQty + stockQtyNum)) * 100)
           : 0;
       const dynamicReorderPoint = Math.ceil(avgDailySales * leadTimeDays + safetyStock);
-      const reorderPoint = Math.max(product.reorderPoint, dynamicReorderPoint);
+      const reorderPoint = Math.max(reorderPointNum, dynamicReorderPoint);
       const coverageDays = Math.max(leadTimeDays + 7, 14);
       const targetStock = Math.max(
         reorderPoint,
         Math.ceil(avgDailySales * coverageDays + safetyStock)
       );
-      const suggestedQty = Math.max(0, targetStock - product.stockQty);
+      const suggestedQty = Math.max(0, targetStock - stockQtyNum);
       const unitCost = preferredSupplier?.lastUnitCost ?? Number(product.cost);
       const suggestedCost = roundCurrency(suggestedQty * unitCost);
 
@@ -461,7 +463,7 @@ function computeSmartReorderSuggestions(base: AnalyticsBase) {
         productId: product.id,
         productName: product.name,
         sku: product.sku,
-        currentStock: product.stockQty,
+        currentStock: stockQtyNum,
         avgDailySales,
         leadTimeDays,
         safetyStock,
@@ -576,17 +578,18 @@ export async function getOwnerAnalyticsData(shopId: string) {
   }
 
   const stockAging = base.products
-    .filter((product) => product.stockQty > 0)
+    .filter((product) => Number(product.stockQty) > 0)
     .map((product) => {
       const lastInboundAt =
         purchaseContext.latestInboundByProduct.get(product.id) ?? product.createdAt;
       // Exact lot aging is not stored for every stock layer yet, so aging is based on the
       // latest inbound date we can prove from receipts, otherwise the product create date.
       const ageDays = daysBetween(lastInboundAt, base.to);
+      const stockQtyNum = Number(product.stockQty);
       return {
         productId: product.id,
         productName: product.name,
-        stockQty: product.stockQty,
+        stockQty: stockQtyNum,
         ageDays,
         lastInboundAt
       };
@@ -603,21 +606,21 @@ export async function getOwnerAnalyticsData(shopId: string) {
   let totalShrinkageValue = 0;
   for (const movement of base.inventoryMovements) {
     if (
-      movement.qtyChange >= 0 ||
+      Number(movement.qtyChange) >= 0 ||
       (movement.type !== 'MANUAL_ADJUSTMENT' && movement.type !== 'STOCK_COUNT_POSTED')
     ) {
       continue;
     }
 
     const product = base.products.find((entry) => entry.id === movement.productId);
-    const valueLost = roundCurrency(Math.abs(movement.qtyChange) * Number(product?.cost ?? 0));
+    const valueLost = roundCurrency(Math.abs(Number(movement.qtyChange)) * Number(product?.cost ?? 0));
     const key = formatDateKey(movement.createdAt);
     const entry = shrinkageMap.get(key) ?? {
       label: shortLabel(movement.createdAt),
       qty: 0,
       value: 0
     };
-    entry.qty += Math.abs(movement.qtyChange);
+    entry.qty += Math.abs(Number(movement.qtyChange));
     entry.value = roundCurrency(entry.value + valueLost);
     shrinkageMap.set(key, entry);
     totalShrinkageValue = roundCurrency(totalShrinkageValue + valueLost);
@@ -675,7 +678,7 @@ export async function getOwnerAnalyticsData(shopId: string) {
       return {
         productId: product.id,
         productName: product.name,
-        currentStock: product.stockQty,
+        currentStock: Number(product.stockQty),
         soldQty,
         avgDailySales: roundCurrency(soldQty / Math.max(ANALYTICS_WINDOW_DAYS, 1))
       };
@@ -683,7 +686,7 @@ export async function getOwnerAnalyticsData(shopId: string) {
     .sort((left, right) => right.avgDailySales - left.avgDailySales || right.soldQty - left.soldQty);
 
   const totalSoldQty = [...productMetrics.values()].reduce((sum, item) => sum + item.soldQty, 0);
-  const totalOnHand = base.products.reduce((sum, product) => sum + product.stockQty, 0);
+  const totalOnHand = base.products.reduce((sum, product) => sum + Number(product.stockQty), 0);
 
   return {
     periodLabel: `Last ${ANALYTICS_WINDOW_DAYS} days`,
@@ -744,8 +747,8 @@ export async function getOwnerAnalyticsData(shopId: string) {
         productId: product.id,
         productName: product.name,
         stockoutEvents: stockoutMap.get(product.id) ?? 0,
-        currentStock: product.stockQty,
-        reorderPoint: product.reorderPoint
+        currentStock: Number(product.stockQty),
+        reorderPoint: Number(product.reorderPoint)
       }))
       .filter((item) => item.stockoutEvents > 0)
       .sort((left, right) => right.stockoutEvents - left.stockoutEvents || left.currentStock - right.currentStock)

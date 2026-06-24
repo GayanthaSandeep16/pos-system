@@ -106,9 +106,9 @@ export function serializeStockCount(stockCount: StockCountWithDetail) {
       productId: item.productId,
       productNameSnapshot: item.productNameSnapshot,
       skuSnapshot: item.skuSnapshot,
-      expectedQty: item.expectedQty,
-      actualQty: item.actualQty,
-      varianceQty: item.varianceQty,
+      expectedQty: Number(item.expectedQty),
+      actualQty: item.actualQty !== null ? Number(item.actualQty) : null,
+      varianceQty: Number(item.varianceQty),
       note: item.note,
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString()
@@ -223,7 +223,7 @@ export async function saveStockCountSheet(input: SaveStockCountInput): Promise<S
         where: { id: item.id },
         data: {
           actualQty: item.actualQty,
-          varianceQty: item.actualQty === null ? 0 : item.actualQty - existing.expectedQty,
+          varianceQty: item.actualQty === null ? 0 : item.actualQty - Number(existing.expectedQty),
           note: normalizeText(item.note)
         }
       });
@@ -378,7 +378,7 @@ export async function transitionStockCount({
           throw new StockCountError(`Product ${item.productNameSnapshot} is missing.`);
         }
 
-        const qtyChange = item.actualQty - product.stockQty;
+        const qtyChange = Number(item.actualQty) - Number(product.stockQty);
         if (qtyChange !== 0) {
           await tx.product.update({
             where: { id: product.id },
@@ -419,7 +419,7 @@ export async function transitionStockCount({
         entityId: stockCount.id,
         description: `Posted stock count ${stockCount.referenceNumber} variances.`,
         metadata: {
-          varianceLines: stockCount.items.filter((item) => item.varianceQty !== 0).length
+          varianceLines: stockCount.items.filter((item) => Number(item.varianceQty) !== 0).length
         }
       });
 

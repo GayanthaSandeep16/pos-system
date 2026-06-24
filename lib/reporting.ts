@@ -467,7 +467,7 @@ export async function getSalesReportData(shopId: string, filters: ReportFilters)
         qty: 0,
         revenue: 0
       };
-      itemEntry.qty += item.qty;
+      itemEntry.qty += Number(item.qty);
       itemEntry.revenue += lineRevenue;
       itemMap.set(item.productId, itemEntry);
 
@@ -477,7 +477,7 @@ export async function getSalesReportData(shopId: string, filters: ReportFilters)
         qty: 0,
         revenue: 0
       };
-      categoryEntry.qty += item.qty;
+      categoryEntry.qty += Number(item.qty);
       categoryEntry.revenue += lineRevenue;
       categoryMap.set(categoryName, categoryEntry);
     }
@@ -602,24 +602,26 @@ export async function getInventoryReportData(shopId: string, filters: ReportFilt
 
   for (const item of saleItems) {
     const current = salesByProduct.get(item.productId) ?? { qty: 0, revenue: 0 };
-    current.qty += item.qty;
+    current.qty += Number(item.qty);
     current.revenue += Number(item.lineTotal.toString());
     salesByProduct.set(item.productId, current);
   }
 
   const productRows = products.map((product) => {
     const sold = salesByProduct.get(product.id) ?? { qty: 0, revenue: 0 };
-    const costValue = roundCurrency(product.stockQty * Number(product.cost.toString()));
-    const sellValue = roundCurrency(product.stockQty * Number(product.price.toString()));
-    const stockLevel = getStockLevel(product.stockQty, product.reorderPoint, lowStockThreshold);
+    const stockQtyNum = Number(product.stockQty);
+    const reorderPointNum = Number(product.reorderPoint);
+    const costValue = roundCurrency(stockQtyNum * Number(product.cost.toString()));
+    const sellValue = roundCurrency(stockQtyNum * Number(product.price.toString()));
+    const stockLevel = getStockLevel(stockQtyNum, reorderPointNum, lowStockThreshold);
     const isLowStock = stockLevel !== 'IN_STOCK';
 
     return {
       id: product.id,
       name: product.name,
       categoryName: product.category?.name ?? 'Uncategorized',
-      stockQty: product.stockQty,
-      reorderPoint: product.reorderPoint,
+      stockQty: stockQtyNum,
+      reorderPoint: reorderPointNum,
       stockLevel,
       isLowStock,
       soldQty: sold.qty,
@@ -946,7 +948,7 @@ export async function getProfitReportData(shopId: string, filters: ReportFilters
       saleDiscount
     });
     const unitCost = resolveCostAtDate(costTimelines, item.productId, item.sale.createdAt);
-    const cost = roundCurrency(item.qty * unitCost);
+    const cost = roundCurrency(Number(item.qty) * unitCost);
 
     applyContribution({
       saleId: item.saleId,
@@ -956,7 +958,7 @@ export async function getProfitReportData(shopId: string, filters: ReportFilters
       productId: item.productId,
       productName: item.productName,
       categoryName: item.product.category?.name ?? 'Uncategorized',
-      qtyDelta: item.qty,
+      qtyDelta: Number(item.qty),
       revenueDelta: revenue,
       costDelta: cost,
       countsAsReturn: false
@@ -977,11 +979,11 @@ export async function getProfitReportData(shopId: string, filters: ReportFilters
       saleDiscount: originalSaleDiscount
     });
     const returnedRevenue =
-      item.saleItem.qty > 0
-        ? roundCurrency((originalLineNetRevenue / item.saleItem.qty) * item.qty)
+      Number(item.saleItem.qty) > 0
+        ? roundCurrency((originalLineNetRevenue / Number(item.saleItem.qty)) * Number(item.qty))
         : 0;
     const unitCost = resolveCostAtDate(costTimelines, item.productId, item.saleAdjustment.sale.createdAt);
-    const returnedCost = roundCurrency(item.qty * unitCost);
+    const returnedCost = roundCurrency(Number(item.qty) * unitCost);
     const costDelta = item.disposition === 'RESTOCK' ? roundCurrency(returnedCost * -1) : 0;
 
     applyContribution({
@@ -992,7 +994,7 @@ export async function getProfitReportData(shopId: string, filters: ReportFilters
       productId: item.productId,
       productName: item.saleItem.productName,
       categoryName: item.product?.category?.name ?? 'Uncategorized',
-      qtyDelta: item.qty * -1,
+      qtyDelta: Number(item.qty) * -1,
       revenueDelta: roundCurrency(returnedRevenue * -1),
       costDelta,
       countsAsReturn: true
@@ -1193,7 +1195,7 @@ export async function getCashierReportData(shopId: string, filters: ReportFilter
     const entry = ensureCashierEntry(sale.cashierUser);
     entry.salesCount += 1;
     entry.revenueHandled = roundCurrency(entry.revenueHandled + Number(sale.totalAmount.toString()));
-    entry.totalItems += sale.items.reduce((sum, item) => sum + item.qty, 0);
+    entry.totalItems += sale.items.reduce((sum, item) => sum + Number(item.qty), 0);
   }
 
   const refunds = adjustments
@@ -1274,5 +1276,195 @@ export async function getCashierReportData(shopId: string, filters: ReportFilter
     shiftSessions,
     refunds,
     voids
+  };
+}
+
+export async function getReorderReportData(shopId: string) {
+  const [settings, allProducts] = await Promise.all([
+    prisma.shopSetting.findUnique({
+      where: { shopId },
+      select: { lowStockThreshold: true, currencySymbol: true }
+    }),
+    prisma.product.findMany({
+      where: { shopId, isActive: true },
+      include: {
+        category: { select: { name: true } },
+        baseUnitOfMeasure: { select: { name: true } },
+        supplierProductPrices: {
+          include: { supplier: { select: { id: true, name: true } } },
+          orderBy: { lastPurchasedAt: 'desc' },
+          take: 1
+        }
+      },
+      orderBy: { name: 'asc' }
+    })
+  ]);
+
+  const lowStockThreshold = settings?.lowStockThreshold ?? 5;
+
+  const rows = allProducts
+    .filter((p) => Number(p.stockQty) <= Number(p.reorderPoint))
+    .map((p) => {
+      const stockQty = Number(p.stockQty);
+      const reorderPoint = Number(p.reorderPoint);
+      const level = getStockLevel(stockQty, reorderPoint, lowStockThreshold);
+      return {
+        id: p.id,
+        name: p.name,
+        categoryName: p.category?.name ?? 'Uncategorized',
+        stockQty,
+        reorderPoint,
+        stockLevel: level,
+        suggestedOrderQty: roundCurrency(Math.max(reorderPoint - stockQty, 0)),
+        unitName: p.baseUnitOfMeasure?.name ?? 'Unit',
+        primarySupplier: p.supplierProductPrices[0]?.supplier.name ?? null,
+        primarySupplierLastPrice: p.supplierProductPrices[0]
+          ? Number(p.supplierProductPrices[0].lastPrice)
+          : null
+      };
+    })
+    .sort((a, b) => {
+      const order: Record<string, number> = { OUT_OF_STOCK: 0, LOW_STOCK: 1, IN_STOCK: 2 };
+      const levelDiff = (order[a.stockLevel] ?? 2) - (order[b.stockLevel] ?? 2);
+      if (levelDiff !== 0) return levelDiff;
+      return (a.stockQty - a.reorderPoint) - (b.stockQty - b.reorderPoint);
+    });
+
+  return {
+    currencySymbol: settings?.currencySymbol ?? '₱',
+    rows,
+    outOfStockCount: rows.filter((r) => r.stockLevel === 'OUT_OF_STOCK').length,
+    lowStockCount: rows.filter((r) => r.stockLevel !== 'OUT_OF_STOCK').length
+  };
+}
+
+export async function getStockAgingReportData(shopId: string) {
+  const today = new Date();
+
+  const [settings, products] = await Promise.all([
+    prisma.shopSetting.findUnique({
+      where: { shopId },
+      select: { currencySymbol: true }
+    }),
+    prisma.product.findMany({
+      where: { shopId, isActive: true },
+      include: {
+        category: { select: { name: true } },
+        baseUnitOfMeasure: { select: { name: true } },
+        inventoryMoves: {
+          where: { type: 'SALE_COMPLETED' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true }
+        }
+      },
+      orderBy: { name: 'asc' }
+    })
+  ]);
+
+  const rows = products
+    .filter((p) => Number(p.stockQty) > 0)
+    .map((p) => {
+      const stockQty = Number(p.stockQty);
+      const costValue = roundCurrency(stockQty * Number(p.cost));
+      const lastSaleDate = p.inventoryMoves[0]?.createdAt ?? null;
+      const daysSinceLastSale = lastSaleDate
+        ? Math.floor((today.getTime() - lastSaleDate.getTime()) / (1000 * 60 * 60 * 24))
+        : null;
+
+      return {
+        id: p.id,
+        name: p.name,
+        categoryName: p.category?.name ?? 'Uncategorized',
+        stockQty,
+        costValue,
+        unitName: p.baseUnitOfMeasure?.name ?? 'Unit',
+        lastSaleDate: lastSaleDate?.toISOString() ?? null,
+        daysSinceLastSale,
+        isDeadStock: daysSinceLastSale === null || daysSinceLastSale >= 90
+      };
+    })
+    .sort((a, b) => {
+      if (a.daysSinceLastSale === null && b.daysSinceLastSale !== null) return -1;
+      if (a.daysSinceLastSale !== null && b.daysSinceLastSale === null) return 1;
+      if (a.daysSinceLastSale === null && b.daysSinceLastSale === null) return b.costValue - a.costValue;
+      return b.daysSinceLastSale! - a.daysSinceLastSale!;
+    });
+
+  return {
+    currencySymbol: settings?.currencySymbol ?? '₱',
+    rows,
+    deadStockCount: rows.filter((r) => r.isDeadStock).length,
+    deadStockValue: roundCurrency(rows.filter((r) => r.isDeadStock).reduce((sum, r) => sum + r.costValue, 0)),
+    totalStockedProducts: rows.length
+  };
+}
+
+export async function getSupplierHistoryData(shopId: string) {
+  const [settings, suppliers] = await Promise.all([
+    prisma.shopSetting.findUnique({
+      where: { shopId },
+      select: { currencySymbol: true }
+    }),
+    prisma.supplier.findMany({
+      where: { shopId },
+      include: {
+        purchases: {
+          include: {
+            supplierInvoice: { select: { totalAmount: true } }
+          },
+          orderBy: { createdAt: 'desc' }
+        },
+        supplierProductPrices: {
+          include: {
+            product: { select: { id: true, name: true } }
+          },
+          orderBy: { lastPurchasedAt: 'desc' }
+        }
+      },
+      orderBy: { name: 'asc' }
+    })
+  ]);
+
+  const rows = suppliers.map((supplier) => {
+    const orders = supplier.purchases;
+    const totalSpend = roundCurrency(
+      orders
+        .filter((po) => po.supplierInvoice)
+        .reduce((sum, po) => sum + Number(po.supplierInvoice!.totalAmount), 0)
+    );
+    return {
+      id: supplier.id,
+      name: supplier.name,
+      contactName: supplier.contactName,
+      email: supplier.email,
+      phone: supplier.phone,
+      totalOrders: orders.length,
+      receivedOrders: orders.filter(
+        (po) => po.status === 'FULLY_RECEIVED' || po.status === 'PARTIALLY_RECEIVED'
+      ).length,
+      totalSpend,
+      lastOrderDate: orders[0]?.createdAt.toISOString() ?? null,
+      productPrices: supplier.supplierProductPrices.map((spp) => ({
+        productId: spp.productId,
+        productName: spp.product.name,
+        lastPrice: Number(spp.lastPrice),
+        lastPurchasedAt: spp.lastPurchasedAt.toISOString()
+      })),
+      recentOrders: orders.slice(0, 5).map((po) => ({
+        id: po.id,
+        purchaseNumber: po.purchaseNumber,
+        status: po.status,
+        createdAt: po.createdAt.toISOString(),
+        invoiceTotal: po.supplierInvoice ? Number(po.supplierInvoice.totalAmount) : null
+      }))
+    };
+  });
+
+  return {
+    currencySymbol: settings?.currencySymbol ?? '₱',
+    rows,
+    totalSuppliers: rows.length,
+    totalSpend: roundCurrency(rows.reduce((sum, r) => sum + r.totalSpend, 0))
   };
 }

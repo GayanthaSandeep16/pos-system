@@ -151,7 +151,7 @@ export async function sendStockTransfer({
         shopId: stockTransfer.fromShopId,
         productId: item.fromProductId,
         type: 'TRANSFER_OUT',
-        qtyChange: item.qty * -1,
+        qtyChange: Number(item.qty) * -1,
         referenceId: stockTransfer.id,
         userId,
         notes: `Transfer ${stockTransfer.transferNumber} to ${stockTransfer.toShop.name}`

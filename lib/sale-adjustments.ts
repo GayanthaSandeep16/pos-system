@@ -277,7 +277,7 @@ export function serializeSaleDetail(sale: SaleWithDetail) {
         id: item.id,
         productId: item.productId,
         productName: item.productName,
-        qty: item.qty,
+        qty: Number(item.qty),
         unitPrice: item.unitPrice.toString(),
         lineTotal: item.lineTotal.toString(),
         fullCreditAmount: state.fullCredit.toFixed(2),
@@ -363,7 +363,7 @@ export function getSaleRefundState(sale: SaleWithDetail) {
         continue;
       }
 
-      refundedQtyMap.set(item.saleItemId, (refundedQtyMap.get(item.saleItemId) ?? 0) + item.qty);
+      refundedQtyMap.set(item.saleItemId, (refundedQtyMap.get(item.saleItemId) ?? 0) + Number(item.qty));
       refundedCreditMap.set(
         item.saleItemId,
         roundCurrency((refundedCreditMap.get(item.saleItemId) ?? 0) + toMoney(item.lineTotal))
@@ -380,12 +380,12 @@ export function getSaleRefundState(sale: SaleWithDetail) {
     };
     const refundedQty = refundedQtyMap.get(item.id) ?? 0;
     const refundedCredit = refundedCreditMap.get(item.id) ?? 0;
-    const refundableQty = Math.max(item.qty - refundedQty, 0);
+    const refundableQty = Math.max(Number(item.qty) - refundedQty, 0);
     const remainingCredit = roundCurrency(Math.max(line.fullCredit - refundedCredit, 0));
 
     return {
       saleItemId: item.id,
-      qty: item.qty,
+      qty: Number(item.qty),
       refundedQty,
       refundableQty,
       fullCredit: line.fullCredit,
@@ -731,8 +731,8 @@ export async function createVoidSaleAdjustment(input: CreateVoidInput): Promise<
               productId: item.productId,
               itemType: 'RETURN' as const,
               productName: item.productName,
-              qty: item.qty,
-              unitPrice: item.qty > 0 ? roundCurrency(line.fullCredit / item.qty) : line.fullCredit,
+              qty: Number(item.qty),
+              unitPrice: Number(item.qty) > 0 ? roundCurrency(line.fullCredit / Number(item.qty)) : line.fullCredit,
               lineTotal: line.fullCredit,
               disposition: 'RESTOCK'
             };
@@ -794,7 +794,7 @@ export async function createVoidSaleAdjustment(input: CreateVoidInput): Promise<
         adjustmentNumber: adjustment.adjustmentNumber,
         approvedByUserId: approver.id,
         totalAmount: totalRefund,
-        itemCount: sale.items.reduce((sum, item) => sum + item.qty, 0),
+        itemCount: sale.items.reduce((sum, item) => sum + Number(item.qty), 0),
         notes: normalizeText(input.notes)
       }
     });
@@ -847,7 +847,7 @@ export async function createRefundSaleAdjustment(input: CreateRefundInput): Prom
       const lineCredit =
         item.qty === state.refundableQty
           ? state.remainingCredit
-          : Math.min(state.remainingCredit, roundCurrency((state.fullCredit / saleItem.qty) * item.qty));
+          : Math.min(state.remainingCredit, roundCurrency((state.fullCredit / Number(saleItem.qty)) * item.qty));
 
       return {
         ...item,
@@ -908,7 +908,7 @@ export async function createRefundSaleAdjustment(input: CreateRefundInput): Prom
         throw new SaleAdjustmentError(`${product.name} is archived and cannot be used in an exchange.`);
       }
 
-      const availableStock = product.stockQty + (restockByProductId.get(product.id) ?? 0);
+      const availableStock = Number(product.stockQty) + (restockByProductId.get(product.id) ?? 0);
       if (item.qty > availableStock) {
         throw new SaleAdjustmentError(`${product.name} only has ${availableStock} item(s) available for exchange.`);
       }

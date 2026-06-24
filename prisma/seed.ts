@@ -22,7 +22,7 @@ import { DEFAULT_UNITS_OF_MEASURE } from '../lib/uom';
 const prisma = new PrismaClient();
 
 function createSeedImageDataUrl(label: string, accent: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><rect width="640" height="640" fill="#f5f5f4"/><rect x="48" y="48" width="544" height="544" rx="42" fill="${accent}"/><text x="320" y="290" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#ffffff">${label}</text><text x="320" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#fff7ed">Vertex POS Demo</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><rect width="640" height="640" fill="#f5f5f4"/><rect x="48" y="48" width="544" height="544" rx="42" fill="${accent}"/><text x="320" y="290" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#ffffff">${label}</text><text x="320" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#fff7ed">ProBuild Hardware</text></svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
@@ -85,12 +85,12 @@ async function main() {
 
   const shop = await prisma.shop.create({
     data: {
-      name: 'Paws & Beans Demo',
-      legalBusinessName: 'Paws and Beans Retail Ventures Inc.',
-      slug: 'paws-and-beans-demo',
-      posType: ShopType.FOOD_BEVERAGE,
+      name: 'ProBuild Hardware Supply',
+      legalBusinessName: 'ProBuild Hardware Supply Inc.',
+      slug: 'probuild-hardware-main',
+      posType: ShopType.HARDWARE,
       phone: '09171234567',
-      email: 'hello@pawsandbeans.local',
+      email: 'main@probuild.local',
       address: 'Quezon City, Metro Manila',
       ownerId: owner.id
     }
@@ -105,22 +105,23 @@ async function main() {
       currencySymbol: '₱',
       taxRate: 12,
       defaultPaymentMethods: ['Cash', 'Card', 'E-Wallet'],
-      receiptHeader: 'Paws & Beans Demo',
-      receiptFooter: 'Thank you for visiting Paws & Beans. See you again soon!',
+      receiptHeader: 'ProBuild Hardware Supply',
+      receiptFooter: 'Thank you for choosing ProBuild. Build right, build with us.',
       receiptWidth: '80mm',
       printerName: 'Front Counter Thermal Printer',
       printerConnection: 'USB',
       barcodeScannerNotes: 'Scan the product barcode or SKU and press Enter at checkout.',
-      lowStockThreshold: 8,
+      lowStockThreshold: 10,
       openingFloatRequired: true,
       openingFloatAmount: 500,
-      batchTrackingEnabled: true,
-      expiryTrackingEnabled: true,
-      fefoEnabled: true,
-      expiryAlertDays: 7,
+      batchTrackingEnabled: false,
+      expiryTrackingEnabled: false,
+      fefoEnabled: false,
+      expiryAlertDays: 30,
       salePrefix: 'SAL',
       receiptPrefix: 'RCP',
-      purchasePrefix: 'PO'
+      purchasePrefix: 'PO',
+      loyaltyEnabled: false
     }
   });
 
@@ -150,6 +151,11 @@ async function main() {
   const boxUnit = units.find((unit) => unit.code === 'BOX')!;
   const cartonUnit = units.find((unit) => unit.code === 'CARTON')!;
   const packUnit = units.find((unit) => unit.code === 'PACK')!;
+  const rollUnit = units.find((unit) => unit.code === 'ROLL')!;
+  const kilogramUnit = units.find((unit) => unit.code === 'KILOGRAM')!;
+  const gramUnit = units.find((unit) => unit.code === 'GRAM')!;
+  const meterUnit = units.find((unit) => unit.code === 'METER')!;
+  const millimeterUnit = units.find((unit) => unit.code === 'MILLIMETER')!;
 
   for (const [userId, role] of [
     [owner.id, ShopRole.ADMIN],
@@ -174,13 +180,13 @@ async function main() {
 
   const branchShop = await prisma.shop.create({
     data: {
-      name: 'Paws & Beans East Branch',
-      legalBusinessName: 'Paws and Beans Retail Ventures Inc.',
-      slug: 'paws-and-beans-east-branch',
-      posType: ShopType.FOOD_BEVERAGE,
+      name: 'ProBuild Hardware - South Branch',
+      legalBusinessName: 'ProBuild Hardware Supply Inc.',
+      slug: 'probuild-hardware-south',
+      posType: ShopType.HARDWARE,
       phone: '09171234568',
-      email: 'east@pawsandbeans.local',
-      address: 'Marikina City, Metro Manila',
+      email: 'south@probuild.local',
+      address: 'Las Piñas City, Metro Manila',
       ownerId: owner.id
     }
   });
@@ -194,22 +200,23 @@ async function main() {
       taxMode: 'EXCLUSIVE',
       taxRate: 12,
       defaultPaymentMethods: ['Cash', 'Card'],
-      receiptHeader: 'Paws & Beans East Branch',
-      receiptFooter: 'Thank you for visiting our east branch.',
+      receiptHeader: 'ProBuild Hardware - South Branch',
+      receiptFooter: 'Thank you for choosing ProBuild. Build right, build with us.',
       receiptWidth: '80mm',
-      printerName: 'East Branch Counter Printer',
+      printerName: 'South Branch Counter Printer',
       printerConnection: 'NETWORK',
       barcodeScannerNotes: 'Use the wireless scanner cradle at the front counter.',
-      lowStockThreshold: 6,
+      lowStockThreshold: 8,
       openingFloatRequired: true,
       openingFloatAmount: 300,
-      batchTrackingEnabled: true,
-      expiryTrackingEnabled: true,
-      fefoEnabled: true,
-      expiryAlertDays: 7,
+      batchTrackingEnabled: false,
+      expiryTrackingEnabled: false,
+      fefoEnabled: false,
+      expiryAlertDays: 30,
       salePrefix: 'SAL',
       receiptPrefix: 'RCP',
-      purchasePrefix: 'PO'
+      purchasePrefix: 'PO',
+      loyaltyEnabled: false
     }
   });
 
@@ -247,59 +254,68 @@ async function main() {
     });
   }
 
-  const coffee = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Coffee', slug: 'coffee' }
+  // --- Categories ---
+  const powerTools = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Power Tools', slug: 'power-tools' }
   });
-  const nonCoffee = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Non-Coffee', slug: 'non-coffee' }
+  const handTools = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Hand Tools', slug: 'hand-tools' }
   });
-  const pastries = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Pastries', slug: 'pastries' }
+  const plumbing = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Plumbing Supplies', slug: 'plumbing-supplies' }
   });
-  const groomingPackages = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Grooming Packages', slug: 'grooming-packages' }
+  const electrical = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Electrical & Wiring', slug: 'electrical-wiring' }
   });
-  const groomingAddons = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Grooming Add-ons', slug: 'grooming-addons' }
+  const fasteners = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Fasteners & Fixings', slug: 'fasteners-fixings' }
   });
-  const petCareRetail = await prisma.category.create({
-    data: { shopId: shop.id, name: 'Pet Care Retail', slug: 'pet-care-retail' }
+  const paint = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Paint & Coatings', slug: 'paint-coatings' }
+  });
+  const buildingMaterials = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Building Materials', slug: 'building-materials' }
+  });
+  const safety = await prisma.category.create({
+    data: { shopId: shop.id, name: 'Safety Equipment', slug: 'safety-equipment' }
   });
 
-  const coffeeSupplier = await prisma.supplier.create({
+  // --- Suppliers ---
+  const toolsSupplier = await prisma.supplier.create({
     data: {
       shopId: shop.id,
-      name: 'Metro Coffee Supply',
-      contactName: 'Lara Gomez',
-      email: 'lara@metrocoffee.local',
+      name: 'National Hardware Supply Corp.',
+      contactName: 'Ramon Castillo',
+      email: 'ramon@nathardware.local',
       phone: '09170000001',
-      address: 'Makati City',
-      notes: 'Beans, syrups, milk, pastry essentials'
+      address: 'Valenzuela City, Metro Manila',
+      notes: 'Power tools, hand tools, fasteners, safety equipment'
     }
   });
 
-  await prisma.supplier.create({
+  const materialsSupplier = await prisma.supplier.create({
     data: {
       shopId: shop.id,
-      name: 'Pet Grooming Essentials Hub',
-      contactName: 'Marc Dela Cruz',
-      email: 'marc@petessentials.local',
+      name: 'Buildrite Materials Inc.',
+      contactName: 'Grace Tan',
+      email: 'grace@buildrite.local',
       phone: '09170000002',
-      address: 'Pasig City',
-      notes: 'Grooming supplies and pet-care retail products'
+      address: 'Caloocan City, Metro Manila',
+      notes: 'Cement, pipes, paint, electrical materials'
     }
   });
 
-  const annaCustomer = await prisma.customer.create({
+  // --- Customers ---
+  const contractorCustomer = await prisma.customer.create({
     data: {
       shopId: shop.id,
       type: CustomerType.INDIVIDUAL,
-      firstName: 'Anna',
-      lastName: 'Reyes',
-      phone: '09171230001',
-      email: 'anna.reyes@demo.local',
+      firstName: 'Roberto',
+      lastName: 'Dela Cruz',
+      phone: '09181230001',
+      email: 'roberto.delacruz@demo.local',
       address: 'Mandaluyong City',
-      notes: 'Regular retail customer who actively uses loyalty rewards.'
+      notes: 'Licensed contractor. Regular buyer of structural materials and power tools.'
     }
   });
 
@@ -307,13 +323,13 @@ async function main() {
     data: {
       shopId: shop.id,
       type: CustomerType.BUSINESS,
-      businessName: 'Happy Tails Rescue',
-      contactPerson: 'Joan Santiago',
-      taxId: 'TIN-8899-4455',
+      businessName: 'Sandeep Construction Co.',
+      contactPerson: 'Sandeep Singh',
+      taxId: 'TIN-7712-5533',
       phone: '09181230002',
-      email: 'purchasing@happytails.local',
-      address: 'Marikina City',
-      notes: 'Approved for short-term customer credit on scheduled bulk orders.'
+      email: 'purchasing@sandeepcon.local',
+      address: 'Makati City',
+      notes: 'Approved for customer credit. Bulk buyer of cement, rebar, and plumbing supplies.'
     }
   });
 
@@ -321,34 +337,61 @@ async function main() {
     data: {
       shopId: shop.id,
       type: CustomerType.INDIVIDUAL,
-      firstName: 'Marco',
-      lastName: 'Villanueva',
+      firstName: 'Maria',
+      lastName: 'Santos',
       phone: '09181230003',
-      notes: 'Archived demo customer record.',
+      notes: 'Walk-in retail customer.',
       isActive: false
     }
   });
 
+  // --- Products ---
+  // Wire nails use GRAM as base (price per gram, sold by KILOGRAM)
+  // Electrical wire uses MILLIMETER as base (price per mm, sold by METER/ROLL)
+  // All others use PIECE
   const productData = [
-    { categoryId: coffee.id, sku: 'COF-001', barcode: '480100100001', name: 'Espresso', description: 'Single shot espresso', cost: 28, price: 90, stockQty: 50, reorderPoint: 10, trackBatches: false, trackExpiry: false },
-    { categoryId: coffee.id, sku: 'COF-002', barcode: '480100100002', name: 'Americano', description: 'Hot americano', cost: 30, price: 110, stockQty: 45, reorderPoint: 10, trackBatches: false, trackExpiry: false },
-    { categoryId: coffee.id, sku: 'COF-003', barcode: '480100100003', name: 'Latte', description: 'Cafe latte', cost: 42, price: 150, stockQty: 35, reorderPoint: 10, trackBatches: true, trackExpiry: true },
-    { categoryId: coffee.id, sku: 'COF-004', barcode: '480100100004', name: 'Cappuccino', description: 'Classic cappuccino', cost: 40, price: 145, stockQty: 28, reorderPoint: 8, trackBatches: true, trackExpiry: true },
-    { categoryId: coffee.id, sku: 'COF-005', barcode: '480100100005', name: 'Mocha', description: 'Chocolate coffee drink', cost: 48, price: 165, stockQty: 22, reorderPoint: 8, trackBatches: true, trackExpiry: true },
-    { categoryId: nonCoffee.id, sku: 'NCO-001', barcode: '480100100006', name: 'Iced Tea', description: 'House iced tea', cost: 18, price: 75, stockQty: 30, reorderPoint: 8, trackBatches: true, trackExpiry: true },
-    { categoryId: nonCoffee.id, sku: 'NCO-002', barcode: '480100100007', name: 'Matcha Latte', description: 'Creamy matcha latte', cost: 38, price: 155, stockQty: 18, reorderPoint: 6, trackBatches: true, trackExpiry: true },
-    { categoryId: pastries.id, sku: 'PAS-001', barcode: '480100100008', name: 'Croissant', description: 'Butter croissant', cost: 28, price: 85, stockQty: 15, reorderPoint: 5, trackBatches: true, trackExpiry: true },
-    { categoryId: pastries.id, sku: 'PAS-002', barcode: '480100100009', name: 'Blueberry Muffin', description: 'Blueberry muffin', cost: 32, price: 95, stockQty: 12, reorderPoint: 5, trackBatches: true, trackExpiry: true },
-    { categoryId: groomingPackages.id, sku: 'GRM-001', barcode: '480100100010', name: 'Basic Bath', description: 'Dog bath and dry service', cost: 180, price: 450, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingPackages.id, sku: 'GRM-002', barcode: '480100100011', name: 'Full Grooming', description: 'Full grooming package', cost: 300, price: 850, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-001', barcode: '480100100012', name: 'Nail Trimming', description: 'Quick nail trimming add-on', cost: 40, price: 120, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-002', barcode: '480100100013', name: 'Ear Cleaning', description: 'Ear cleaning add-on', cost: 35, price: 100, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-003', barcode: '480100100014', name: 'Tick & Flea Treatment', description: 'Treatment add-on', cost: 90, price: 220, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-004', barcode: '480100100015', name: 'De-shedding Treatment', description: 'Premium de-shedding add-on', cost: 120, price: 280, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-005', barcode: '480100100016', name: 'Teeth Brushing', description: 'Teeth brushing add-on', cost: 30, price: 90, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: groomingAddons.id, sku: 'GRA-006', barcode: '480100100017', name: 'Paw Balm Treatment', description: 'Paw care add-on', cost: 25, price: 80, stockQty: 999, reorderPoint: 0, trackBatches: false, trackExpiry: false },
-    { categoryId: petCareRetail.id, sku: 'PET-001', barcode: '480100100018', name: 'Pet Shampoo 250ml', description: 'Retail pet shampoo', cost: 120, price: 220, stockQty: 9, reorderPoint: 8, trackBatches: true, trackExpiry: true },
-    { categoryId: petCareRetail.id, sku: 'PET-002', barcode: '480100100019', name: 'Dental Chew Pack', description: 'Dog dental chew pack', cost: 75, price: 145, stockQty: 11, reorderPoint: 6, trackBatches: true, trackExpiry: true }
+    // Power Tools
+    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-001', barcode: '480200100001', name: 'Rotary Drill 13mm', description: 'Variable-speed rotary drill, 13mm keyless chuck', cost: 1800, price: 2800, stockQty: 15, reorderPoint: 5 },
+    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-002', barcode: '480200100002', name: 'Angle Grinder 4"', description: '4-inch angle grinder 850W', cost: 950, price: 1650, stockQty: 12, reorderPoint: 5 },
+    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-003', barcode: '480200100003', name: 'Orbital Sander', description: 'Random orbital sander 150mm pad', cost: 780, price: 1200, stockQty: 8, reorderPoint: 3 },
+    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-004', barcode: '480200100004', name: 'Jigsaw 500W', description: 'Variable-speed jigsaw, 500W motor', cost: 1200, price: 1950, stockQty: 6, reorderPoint: 3 },
+
+    // Hand Tools
+    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-001', barcode: '480200100005', name: 'Claw Hammer 16oz', description: 'Fiberglass handle claw hammer', cost: 185, price: 320, stockQty: 30, reorderPoint: 10 },
+    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-002', barcode: '480200100006', name: 'Adjustable Wrench 12"', description: 'Chrome-plated adjustable wrench 12 inch', cost: 150, price: 280, stockQty: 25, reorderPoint: 10 },
+    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-003', barcode: '480200100007', name: 'Screwdriver Set 6pc', description: 'Magnetic tip screwdriver set, flat & Phillips', cost: 280, price: 450, stockQty: 20, reorderPoint: 8 },
+    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-004', barcode: '480200100008', name: 'Steel Tape Measure 5m', description: 'Locking steel tape measure 5m/16ft', cost: 95, price: 175, stockQty: 40, reorderPoint: 12 },
+
+    // Plumbing
+    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-001', barcode: '480200100009', name: 'PVC Pipe 1/2" x 3m', description: 'PVC pressure pipe, 1/2 inch diameter, 3 meter length', cost: 48, price: 85, stockQty: 120, reorderPoint: 30 },
+    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-002', barcode: '480200100010', name: 'Ball Valve 1/2" Brass', description: 'Full-bore brass ball valve, 1/2 inch BSP', cost: 85, price: 145, stockQty: 50, reorderPoint: 15 },
+    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-003', barcode: '480200100011', name: 'Teflon Tape 12m', description: 'PTFE thread seal tape 12 meter roll', cost: 12, price: 25, stockQty: 100, reorderPoint: 30 },
+    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-004', barcode: '480200100012', name: 'PVC Elbow 1/2" 90°', description: 'PVC pressure elbow 90 degree, 1/2 inch', cost: 8, price: 18, stockQty: 200, reorderPoint: 50 },
+
+    // Electrical
+    { categoryId: electrical.id, baseUnitId: millimeterUnit.id, sku: 'ELC-001', barcode: '480200100013', name: 'Electrical Wire 2.0mm THHN', description: 'THHN solid copper wire 2.0mm, sold per meter (base: mm)', cost: 0.014, price: 0.018, stockQty: 300000, reorderPoint: 50000 },
+    { categoryId: electrical.id, baseUnitId: pieceUnit.id, sku: 'ELC-002', barcode: '480200100014', name: 'Junction Box 4x4"', description: 'Metal junction box 4x4 inch with knockouts', cost: 22, price: 45, stockQty: 80, reorderPoint: 25 },
+    { categoryId: electrical.id, baseUnitId: pieceUnit.id, sku: 'ELC-003', barcode: '480200100015', name: 'Circuit Breaker 20A', description: '20-ampere molded case circuit breaker', cost: 240, price: 380, stockQty: 20, reorderPoint: 8 },
+
+    // Fasteners
+    { categoryId: fasteners.id, baseUnitId: gramUnit.id, sku: 'FST-001', barcode: '480200100016', name: 'Common Wire Nails 2"', description: 'Bright steel common nails 2 inch, sold per kg (base: gram)', cost: 0.045, price: 0.065, stockQty: 50000, reorderPoint: 5000 },
+    { categoryId: fasteners.id, baseUnitId: pieceUnit.id, sku: 'FST-002', barcode: '480200100017', name: 'Concrete Screw Bolt M8x80', description: 'Hex head concrete screw anchor M8x80mm', cost: 6, price: 12, stockQty: 500, reorderPoint: 100 },
+    { categoryId: fasteners.id, baseUnitId: pieceUnit.id, sku: 'FST-003', barcode: '480200100018', name: 'Epoxy Anchor 380ml', description: 'Epoxy resin anchor injectable 380ml cartridge', cost: 320, price: 480, stockQty: 25, reorderPoint: 8 },
+
+    // Paint
+    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-001', barcode: '480200100019', name: 'Flat Latex Paint White 4L', description: 'Premium flat latex paint, white, 4 liter pail', cost: 420, price: 680, stockQty: 36, reorderPoint: 12 },
+    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-002', barcode: '480200100020', name: 'Epoxy Floor Paint Gray 4L', description: 'Two-part epoxy floor coating, gray, 4 liter kit', cost: 680, price: 1050, stockQty: 18, reorderPoint: 6 },
+    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-003', barcode: '480200100021', name: 'Paint Roller Set 9"', description: 'Paint roller frame + 2 sleeves + tray, 9 inch', cost: 115, price: 185, stockQty: 30, reorderPoint: 10 },
+
+    // Building Materials
+    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-001', barcode: '480200100022', name: 'Portland Cement 40kg', description: 'Ordinary Portland cement Type I, 40 kg bag', cost: 180, price: 290, stockQty: 80, reorderPoint: 20 },
+    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-002', barcode: '480200100023', name: 'Red Fired Brick', description: 'Standard red fired clay brick, per piece', cost: 7, price: 12, stockQty: 2000, reorderPoint: 300 },
+    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-003', barcode: '480200100024', name: 'Steel Rebar 10mm x 6m', description: 'Deformed steel rebar 10mm diameter, 6 meter length', cost: 185, price: 290, stockQty: 60, reorderPoint: 15 },
+
+    // Safety
+    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-001', barcode: '480200100025', name: 'Safety Helmet', description: 'Type II hard hat, ABS, adjustable ratchet suspension', cost: 120, price: 220, stockQty: 35, reorderPoint: 10 },
+    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-002', barcode: '480200100026', name: 'Safety Gloves (pair)', description: 'Cut-resistant work gloves, anti-slip grip', cost: 65, price: 120, stockQty: 50, reorderPoint: 15 },
+    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-003', barcode: '480200100027', name: 'Dust Mask N95', description: 'N95 particulate respirator, 20-pack box', cost: 180, price: 280, stockQty: 25, reorderPoint: 8 }
   ];
 
   const products = [];
@@ -357,7 +400,7 @@ async function main() {
       data: {
         shopId: shop.id,
         categoryId: item.categoryId,
-        baseUnitOfMeasureId: pieceUnit.id,
+        baseUnitOfMeasureId: item.baseUnitId,
         sku: item.sku,
         barcode: item.barcode,
         name: item.name,
@@ -365,145 +408,95 @@ async function main() {
         cost: item.cost,
         price: item.price,
         stockQty: item.stockQty,
-        reorderPoint: item.reorderPoint,
-        trackBatches: item.trackBatches,
-        trackExpiry: item.trackExpiry
+        reorderPoint: item.reorderPoint
       }
     });
     products.push(product);
   }
 
-  await prisma.productVariant.createMany({
-    data: [
-      {
-        productId: products[2].id,
-        size: '12oz',
-        sku: 'COF-003-12OZ',
-        barcode: '480100200301',
-        priceOverride: 150,
-        costOverride: 42
-      },
-      {
-        productId: products[2].id,
-        size: '16oz',
-        sku: 'COF-003-16OZ',
-        barcode: '480100200302',
-        priceOverride: 175,
-        costOverride: 48
-      },
-      {
-        productId: products[17].id,
-        flavor: 'Oatmeal',
-        sku: 'PET-001-OAT',
-        barcode: '480100300181',
-        priceOverride: 220,
-        costOverride: 120
-      },
-      {
-        productId: products[17].id,
-        flavor: 'Lavender',
-        sku: 'PET-001-LAV',
-        barcode: '480100300182',
-        priceOverride: 235,
-        costOverride: 126
-      }
-    ]
-  });
-
+  // --- Product images ---
   await prisma.productImage.createMany({
     data: [
-      {
-        productId: products[2].id,
-        imageUrl: createSeedImageDataUrl('Latte', '#0f766e'),
-        altText: 'Latte hero image',
-        sortOrder: 0
-      },
-      {
-        productId: products[7].id,
-        imageUrl: createSeedImageDataUrl('Croissant', '#b45309'),
-        altText: 'Croissant product image',
-        sortOrder: 0
-      },
-      {
-        productId: products[17].id,
-        imageUrl: createSeedImageDataUrl('Pet Shampoo', '#1d4ed8'),
-        altText: 'Pet shampoo product image',
-        sortOrder: 0
-      }
+      { productId: products[0].id, imageUrl: createSeedImageDataUrl('Drill', '#b45309'), altText: 'Rotary Drill', sortOrder: 0 },
+      { productId: products[4].id, imageUrl: createSeedImageDataUrl('Hammer', '#78350f'), altText: 'Claw Hammer', sortOrder: 0 },
+      { productId: products[8].id, imageUrl: createSeedImageDataUrl('PVC Pipe', '#0369a1'), altText: 'PVC Pipe', sortOrder: 0 },
+      { productId: products[18].id, imageUrl: createSeedImageDataUrl('Paint', '#4d7c0f'), altText: 'Latex Paint', sortOrder: 0 },
+      { productId: products[21].id, imageUrl: createSeedImageDataUrl('Cement', '#57534e'), altText: 'Portland Cement', sortOrder: 0 },
+      { productId: products[24].id, imageUrl: createSeedImageDataUrl('Helmet', '#dc2626'), altText: 'Safety Helmet', sortOrder: 0 }
     ]
   });
 
+  // --- UOM Conversions ---
+  // Electrical wire: METER (1000mm), ROLL (50m = 50,000mm)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[12].id, unitOfMeasureId: meterUnit.id, ratioToBase: 1000 },
+      { productId: products[12].id, unitOfMeasureId: rollUnit.id, ratioToBase: 50000 }
+    ]
+  });
+
+  // Wire nails: KILOGRAM (1000g), BOX (25kg = 25,000g)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[15].id, unitOfMeasureId: kilogramUnit.id, ratioToBase: 1000 },
+      { productId: products[15].id, unitOfMeasureId: boxUnit.id, ratioToBase: 25000 }
+    ]
+  });
+
+  // Concrete screw: PACK (100pcs), BOX (500pcs)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[16].id, unitOfMeasureId: packUnit.id, ratioToBase: 100 },
+      { productId: products[16].id, unitOfMeasureId: boxUnit.id, ratioToBase: 500 }
+    ]
+  });
+
+  // Paint: CARTON (12 pails per carton)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[18].id, unitOfMeasureId: cartonUnit.id, ratioToBase: 12 },
+      { productId: products[19].id, unitOfMeasureId: cartonUnit.id, ratioToBase: 12 }
+    ]
+  });
+
+  // PVC pipe: PACK (10 pipes per pack)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[8].id, unitOfMeasureId: packUnit.id, ratioToBase: 10 }
+    ]
+  });
+
+  // Teflon tape: BOX (24 rolls per box)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[10].id, unitOfMeasureId: boxUnit.id, ratioToBase: 24 }
+    ]
+  });
+
+  // Cement: PACK treated as pallet (40 bags per pallet)
+  await prisma.productUomConversion.createMany({
+    data: [
+      { productId: products[21].id, unitOfMeasureId: packUnit.id, ratioToBase: 40 }
+    ]
+  });
+
+  // --- Price history ---
   await prisma.productPriceHistory.createMany({
     data: [
       {
-        productId: products[2].id,
-        previousPrice: 145,
-        newPrice: 150,
-        effectiveDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10),
+        productId: products[21].id,
+        previousPrice: 265,
+        newPrice: 290,
+        effectiveDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 14),
         changedByUserId: manager.id,
-        note: 'Adjusted after updated milk cost.'
+        note: 'Supplier price increase on cement. Adjusted retail.'
       }
     ]
   });
 
-  await prisma.productCostHistory.createMany({
-    data: [
-      {
-        productId: products[2].id,
-        previousCost: 40,
-        newCost: 42,
-        effectiveDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 12),
-        changedByUserId: manager.id,
-        note: 'Supplier increase on dairy inputs.'
-      }
-    ]
-  });
-
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[7].id, unitOfMeasureId: boxUnit.id, ratioToBase: 6 },
-      { productId: products[8].id, unitOfMeasureId: boxUnit.id, ratioToBase: 6 },
-      { productId: products[17].id, unitOfMeasureId: boxUnit.id, ratioToBase: 12 },
-      { productId: products[17].id, unitOfMeasureId: cartonUnit.id, ratioToBase: 144 },
-      { productId: products[18].id, unitOfMeasureId: packUnit.id, ratioToBase: 8 }
-    ]
-  });
-
-  const seededBatches = [
-    {
-      productId: products[7].id,
-      lotNumber: 'PAS-OPEN-001',
-      expiryDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 2),
-      quantity: 15
-    },
-    {
-      productId: products[8].id,
-      lotNumber: 'PAS-OPEN-002',
-      expiryDate: new Date(Date.now() + 1000 * 60 * 60 * 24),
-      quantity: 12
-    },
-    {
-      productId: products[17].id,
-      lotNumber: 'PET-OPEN-001',
-      expiryDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 45),
-      quantity: 9
-    }
-  ];
-
-  await prisma.productBatch.createMany({
-    data: seededBatches.map((batch) => ({
-      shopId: shop.id,
-      productId: batch.productId,
-      lotNumber: batch.lotNumber,
-      expiryDate: batch.expiryDate,
-      quantity: batch.quantity,
-      receivedAt: new Date(),
-      notes: 'Seed tracked batch'
-    }))
-  });
-
+  // --- Opening stock movements ---
   for (const product of products) {
-    if (product.stockQty > 0) {
+    if (Number(product.stockQty) > 0) {
       await prisma.inventoryMovement.create({
         data: {
           shopId: shop.id,
@@ -517,55 +510,51 @@ async function main() {
     }
   }
 
+  // --- Branch setup ---
   const branchPieceUnit = await prisma.unitOfMeasure.findFirstOrThrow({
-    where: {
+    where: { shopId: branchShop.id, code: 'PIECE' }
+  });
+
+  const branchPlumbing = await prisma.category.create({
+    data: { shopId: branchShop.id, name: 'Plumbing Supplies', slug: 'plumbing-supplies' }
+  });
+  const branchPaint = await prisma.category.create({
+    data: { shopId: branchShop.id, name: 'Paint & Coatings', slug: 'paint-coatings' }
+  });
+
+  const branchCement = await prisma.product.create({
+    data: {
       shopId: branchShop.id,
-      code: 'PIECE'
+      categoryId: branchPlumbing.id,
+      baseUnitOfMeasureId: branchPieceUnit.id,
+      sku: 'BLD-001',
+      barcode: '480200100022',
+      name: 'Portland Cement 40kg',
+      description: 'Ordinary Portland cement Type I, 40 kg bag',
+      cost: 180,
+      price: 290,
+      stockQty: 30,
+      reorderPoint: 10
     }
   });
 
-  const branchCoffee = await prisma.category.create({
-    data: { shopId: branchShop.id, name: 'Coffee', slug: 'coffee' }
-  });
-  const branchPetCare = await prisma.category.create({
-    data: { shopId: branchShop.id, name: 'Pet Care Retail', slug: 'pet-care-retail' }
-  });
-
-  const branchEspresso = await prisma.product.create({
+  const branchPaint4L = await prisma.product.create({
     data: {
       shopId: branchShop.id,
-      categoryId: branchCoffee.id,
+      categoryId: branchPaint.id,
       baseUnitOfMeasureId: branchPieceUnit.id,
-      sku: 'COF-001',
-      barcode: '480100100001',
-      name: 'Espresso',
-      description: 'Single shot espresso',
-      cost: 28,
-      price: 90,
-      stockQty: 18,
+      sku: 'PNT-001',
+      barcode: '480200100019',
+      name: 'Flat Latex Paint White 4L',
+      description: 'Premium flat latex paint, white, 4 liter pail',
+      cost: 420,
+      price: 680,
+      stockQty: 12,
       reorderPoint: 6
     }
   });
 
-  const branchPetShampoo = await prisma.product.create({
-    data: {
-      shopId: branchShop.id,
-      categoryId: branchPetCare.id,
-      baseUnitOfMeasureId: branchPieceUnit.id,
-      sku: 'PET-001',
-      barcode: '480100100018',
-      name: 'Pet Shampoo 250ml',
-      description: 'Retail pet shampoo',
-      cost: 120,
-      price: 220,
-      stockQty: 4,
-      reorderPoint: 4,
-      trackBatches: true,
-      trackExpiry: true
-    }
-  });
-
-  for (const branchProduct of [branchEspresso, branchPetShampoo]) {
+  for (const branchProduct of [branchCement, branchPaint4L]) {
     await prisma.inventoryMovement.create({
       data: {
         shopId: branchShop.id,
@@ -578,31 +567,76 @@ async function main() {
     });
   }
 
+  // --- Purchase Order ---
   const purchase = await prisma.purchaseOrder.create({
     data: {
       shopId: shop.id,
-      supplierId: coffeeSupplier.id,
-      purchaseNumber: 'PO-20260325-0001',
+      supplierId: materialsSupplier.id,
+      purchaseNumber: 'PO-20260601-0001',
       status: PurchaseStatus.FULLY_RECEIVED,
-      totalAmount: 4160,
+      totalAmount: 40160,
       receivedAt: new Date(),
-      notes: 'Initial coffee and pastry stock load',
+      notes: 'Initial stock replenishment — cement, paint, PVC pipe',
       items: {
         create: [
-          { productId: products[0].id, unitOfMeasureId: pieceUnit.id, unitCode: pieceUnit.code, unitName: pieceUnit.name, productName: products[0].name, qty: 20, ratioToBase: 1, receivedBaseQty: 20, unitCost: 28, lineTotal: 560 },
-          { productId: products[2].id, unitOfMeasureId: pieceUnit.id, unitCode: pieceUnit.code, unitName: pieceUnit.name, productName: products[2].name, qty: 10, ratioToBase: 1, receivedBaseQty: 10, unitCost: 42, lineTotal: 420 },
-          { productId: products[7].id, unitOfMeasureId: boxUnit.id, unitCode: boxUnit.code, unitName: boxUnit.name, productName: products[7].name, qty: 10, ratioToBase: 6, receivedBaseQty: 60, unitCost: 168, lineTotal: 1680 },
-          { productId: products[8].id, unitOfMeasureId: boxUnit.id, unitCode: boxUnit.code, unitName: boxUnit.name, productName: products[8].name, qty: 10, ratioToBase: 6, receivedBaseQty: 60, unitCost: 150, lineTotal: 1500 }
+          {
+            productId: products[8].id,
+            unitOfMeasureId: packUnit.id,
+            unitCode: packUnit.code,
+            unitName: packUnit.name,
+            productName: products[8].name,
+            qty: 10,
+            ratioToBase: 10,
+            receivedBaseQty: 100,
+            unitCost: 480,
+            lineTotal: 4800
+          },
+          {
+            productId: products[18].id,
+            unitOfMeasureId: cartonUnit.id,
+            unitCode: cartonUnit.code,
+            unitName: cartonUnit.name,
+            productName: products[18].name,
+            qty: 3,
+            ratioToBase: 12,
+            receivedBaseQty: 36,
+            unitCost: 5040,
+            lineTotal: 15120
+          },
+          {
+            productId: products[21].id,
+            unitOfMeasureId: packUnit.id,
+            unitCode: packUnit.code,
+            unitName: packUnit.name,
+            productName: products[21].name,
+            qty: 2,
+            ratioToBase: 40,
+            receivedBaseQty: 80,
+            unitCost: 7200,
+            lineTotal: 14400
+          },
+          {
+            productId: products[15].id,
+            unitOfMeasureId: boxUnit.id,
+            unitCode: boxUnit.code,
+            unitName: boxUnit.name,
+            productName: products[15].name,
+            qty: 2,
+            ratioToBase: 25000,
+            receivedBaseQty: 50000,
+            unitCost: 1125,
+            lineTotal: 2250
+          }
         ]
       },
       supplierInvoice: {
         create: {
           shopId: shop.id,
-          supplierId: coffeeSupplier.id,
-          invoiceNumber: 'MCS-INV-0001',
-          invoiceDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3),
-          dueDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
-          totalAmount: 4160,
+          supplierId: materialsSupplier.id,
+          invoiceNumber: 'BRI-INV-0601',
+          invoiceDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5),
+          dueDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 25),
+          totalAmount: 40160,
           paymentStatus: PayableStatus.PARTIALLY_PAID,
           notes: 'Seeded supplier invoice for opening replenishment'
         }
@@ -620,7 +654,7 @@ async function main() {
       purchaseId: purchase.id,
       receivedByUserId: manager.id,
       receivedAt: purchase.receivedAt ?? new Date(),
-      notes: 'Seed full delivery for opening stock load',
+      notes: 'Full delivery received at main branch',
       items: {
         create: purchase.items.map((item) => ({
           purchaseItemId: item.id,
@@ -632,39 +666,36 @@ async function main() {
   });
 
   for (const [index, qty, costPerBase] of [
-    [0, 20, 28],
-    [2, 10, 42],
-    [7, 60, 28],
-    [8, 60, 25]
+    [8, 100, 48],    // PVC Pipe
+    [18, 36, 420],   // Latex Paint
+    [21, 80, 180],   // Cement
+    [15, 50000, 0.045] // Wire Nails (grams)
   ] as const) {
     await prisma.product.update({
       where: { id: products[index].id },
-      data: {
-        stockQty: { increment: qty },
-        cost: costPerBase
-      }
+      data: { stockQty: { increment: qty }, cost: costPerBase }
     });
 
     await prisma.inventoryMovement.create({
       data: {
-          shopId: shop.id,
-          productId: products[index].id,
-          type: 'PURCHASE_RECEIVED',
-          qtyChange: qty,
+        shopId: shop.id,
+        productId: products[index].id,
+        type: 'PURCHASE_RECEIVED',
+        qtyChange: qty,
         referenceId: purchase.id,
         userId: manager.id,
-        notes: 'Seed purchase'
+        notes: 'Seed purchase receipt'
       }
-      });
-    }
+    });
+  }
 
   await prisma.supplierPayment.create({
     data: {
       shopId: shop.id,
       supplierInvoiceId: purchase.supplierInvoice!.id,
       method: 'Bank Transfer',
-      amount: 2000,
-      referenceNumber: 'BT-OPEN-2000',
+      amount: 20000,
+      referenceNumber: 'BT-OPEN-20000',
       paidAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
       createdByUserId: manager.id
     }
@@ -673,39 +704,40 @@ async function main() {
   await prisma.accountsPayableEntry.create({
     data: {
       shopId: shop.id,
-      supplierId: coffeeSupplier.id,
+      supplierId: materialsSupplier.id,
       supplierInvoiceId: purchase.supplierInvoice!.id,
-      amountDue: 4160,
-      amountPaid: 2000,
-      balance: 2160,
+      amountDue: 40160,
+      amountPaid: 20000,
+      balance: 20160,
       status: PayableStatus.PARTIALLY_PAID,
       dueDate: purchase.supplierInvoice!.dueDate
     }
   });
 
+  // --- Supplier return: damaged drill units ---
   const supplierReturn = await prisma.supplierReturn.create({
     data: {
       shopId: shop.id,
-      supplierId: coffeeSupplier.id,
+      supplierId: toolsSupplier.id,
       createdByUserId: manager.id,
       approvedByUserId: manager.id,
       status: SupplierReturnStatus.POSTED,
-      returnNumber: 'RTS-20260325-0001',
-      reasonSummary: 'Damaged pastry items from supplier delivery',
-      notes: 'Three croissant units showed packaging damage on supplier turnover.',
+      returnNumber: 'RTS-20260605-0001',
+      reasonSummary: 'Two angle grinders received with cracked guards',
+      notes: 'Units arrived with cracked safety guards. Returned for replacement.',
       creditMemoNumber: 'CM-0001',
       creditMemoDate: new Date(Date.now() - 1000 * 60 * 60 * 18),
-      creditAmount: 84,
+      creditAmount: 1900,
       creditMemoStatus: SupplierCreditMemoStatus.ISSUED,
       postedAt: new Date(Date.now() - 1000 * 60 * 60 * 18),
       items: {
         create: [
           {
-            productId: products[7].id,
-            productNameSnapshot: products[7].name,
-            qty: 3,
-            unitCost: 28,
-            lineTotal: 84,
+            productId: products[1].id,
+            productNameSnapshot: products[1].name,
+            qty: 2,
+            unitCost: 950,
+            lineTotal: 1900,
             reason: SupplierReturnReason.DAMAGED_FROM_SUPPLIER,
             disposition: SupplierReturnDisposition.DAMAGED
           }
@@ -715,288 +747,94 @@ async function main() {
   });
 
   await prisma.product.update({
-    where: { id: products[7].id },
-    data: {
-      stockQty: { decrement: 3 }
-    }
+    where: { id: products[1].id },
+    data: { stockQty: { decrement: 2 } }
   });
 
   await prisma.inventoryMovement.create({
     data: {
       shopId: shop.id,
-      productId: products[7].id,
+      productId: products[1].id,
       type: 'SUPPLIER_RETURN_POSTED',
-      qtyChange: -3,
+      qtyChange: -2,
       referenceId: supplierReturn.id,
       userId: manager.id,
-      notes: 'Seed supplier return'
+      notes: 'Seed supplier return — cracked safety guards'
     }
   });
 
-  const annaFirstSale = await prisma.sale.create({
+  // --- Sales ---
+  const contractorSale = await prisma.sale.create({
     data: {
       shopId: shop.id,
       cashierUserId: cashier.id,
-      customerId: annaCustomer.id,
-      saleNumber: 'SAL-20260326-0001',
-      receiptNumber: 'RCP-20260326-0001',
-      customerName: 'Anna Reyes',
-      customerPhone: annaCustomer.phone,
-      subtotal: 470,
-      taxAmount: 56.4,
+      customerId: contractorCustomer.id,
+      saleNumber: 'SAL-20260610-0001',
+      receiptNumber: 'RCP-20260610-0001',
+      customerName: 'Roberto Dela Cruz',
+      customerPhone: contractorCustomer.phone,
+      subtotal: 4710,
+      taxAmount: 565.2,
       discountAmount: 0,
-      totalAmount: 526.4,
+      totalAmount: 5275.2,
       changeDue: 0,
       paymentMethod: 'Cash',
       isCreditSale: false,
-      loyaltyPointsEarned: 5,
+      loyaltyPointsEarned: 0,
       loyaltyPointsRedeemed: 0,
       loyaltyDiscountAmount: 0,
-      notes: 'Seed customer sale with loyalty earn.',
+      notes: 'Seed contractor sale — power tools and safety equipment.',
       cashierName: cashier.name,
       items: {
         create: [
-          {
-            productId: products[2].id,
-            productName: products[2].name,
-            qty: 2,
-            unitPrice: 150,
-            lineTotal: 300
-          },
-          {
-            productId: products[7].id,
-            productName: products[7].name,
-            qty: 2,
-            unitPrice: 85,
-            lineTotal: 170
-          }
+          { productId: products[0].id, productName: products[0].name, qty: 1, unitPrice: 2800, lineTotal: 2800 },
+          { productId: products[4].id, productName: products[4].name, qty: 3, unitPrice: 320, lineTotal: 960 },
+          { productId: products[24].id, productName: products[24].name, qty: 4, unitPrice: 220, lineTotal: 880 },
+          { productId: products[25].id, productName: products[25].name, qty: 2, unitPrice: 35, lineTotal: 70 }
         ]
       },
       payments: {
-        create: [
-          {
-            method: 'Cash',
-            amount: 526.4
-          }
-        ]
+        create: [{ method: 'Cash', amount: 5275.2 }]
       }
     }
   });
 
-  await prisma.customerLoyaltyLedger.create({
-    data: {
-      shopId: shop.id,
-      customerId: annaCustomer.id,
-      saleId: annaFirstSale.id,
-      type: CustomerLoyaltyLedgerType.EARNED,
-      points: 5,
-      balanceAfter: 5,
-      note: `Earned from sale ${annaFirstSale.saleNumber}.`
-    }
-  });
-
-  await prisma.product.update({
-    where: { id: products[2].id },
-    data: {
-      stockQty: { decrement: 2 }
-    }
-  });
-
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[2].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -2,
-      referenceId: annaFirstSale.id,
-      userId: cashier.id,
-      notes: 'Seed customer sale'
-    }
-  });
-
-  await prisma.product.update({
-    where: { id: products[7].id },
-    data: {
-      stockQty: { decrement: 2 }
-    }
-  });
-
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[7].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -2,
-      referenceId: annaFirstSale.id,
-      userId: cashier.id,
-      notes: 'Seed customer sale'
-    }
-  });
-
-  const annaSecondSale = await prisma.sale.create({
-    data: {
-      shopId: shop.id,
-      cashierUserId: cashier.id,
-      customerId: annaCustomer.id,
-      saleNumber: 'SAL-20260327-0001',
-      receiptNumber: 'RCP-20260327-0001',
-      customerName: 'Anna Reyes',
-      customerPhone: annaCustomer.phone,
-      subtotal: 265,
-      taxAmount: 31.8,
-      discountAmount: 3,
-      totalAmount: 293.8,
-      changeDue: 0,
-      paymentMethod: 'Card',
-      isCreditSale: false,
-      loyaltyPointsEarned: 2,
-      loyaltyPointsRedeemed: 3,
-      loyaltyDiscountAmount: 3,
-      notes: 'Seed customer sale with loyalty redemption.',
-      cashierName: cashier.name,
-      items: {
-        create: [
-          {
-            productId: products[0].id,
-            productName: products[0].name,
-            qty: 2,
-            unitPrice: 90,
-            lineTotal: 180
-          },
-          {
-            productId: products[7].id,
-            productName: products[7].name,
-            qty: 1,
-            unitPrice: 85,
-            lineTotal: 85
-          }
-        ]
-      },
-      payments: {
-        create: [
-          {
-            method: 'Card',
-            amount: 293.8,
-            referenceNumber: 'CARD-20260327-2938'
-          }
-        ]
-      }
-    }
-  });
-
-  await prisma.customerLoyaltyLedger.create({
-    data: {
-      shopId: shop.id,
-      customerId: annaCustomer.id,
-      saleId: annaSecondSale.id,
-      type: CustomerLoyaltyLedgerType.REDEEMED,
-      points: 3,
-      balanceAfter: 2,
-      note: `Redeemed on sale ${annaSecondSale.saleNumber}.`
-    }
-  });
-
-  await prisma.customerLoyaltyLedger.create({
-    data: {
-      shopId: shop.id,
-      customerId: annaCustomer.id,
-      saleId: annaSecondSale.id,
-      type: CustomerLoyaltyLedgerType.EARNED,
-      points: 2,
-      balanceAfter: 4,
-      note: `Earned from sale ${annaSecondSale.saleNumber}.`
-    }
-  });
-
-  await prisma.product.update({
-    where: { id: products[0].id },
-    data: {
-      stockQty: { decrement: 2 }
-    }
-  });
-
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[0].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -2,
-      referenceId: annaSecondSale.id,
-      userId: cashier.id,
-      notes: 'Seed loyalty redemption sale'
-    }
-  });
-
-  await prisma.product.update({
-    where: { id: products[7].id },
-    data: {
-      stockQty: { decrement: 1 }
-    }
-  });
-
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[7].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -1,
-      referenceId: annaSecondSale.id,
-      userId: cashier.id,
-      notes: 'Seed loyalty redemption sale'
-    }
-  });
+  for (const [index, qty] of [[0, 1], [4, 3], [24, 4], [25, 2]] as const) {
+    await prisma.product.update({ where: { id: products[index].id }, data: { stockQty: { decrement: qty } } });
+    await prisma.inventoryMovement.create({
+      data: { shopId: shop.id, productId: products[index].id, type: 'SALE_COMPLETED', qtyChange: -qty, referenceId: contractorSale.id, userId: cashier.id, notes: 'Seed contractor sale' }
+    });
+  }
 
   const businessCreditSale = await prisma.sale.create({
     data: {
       shopId: shop.id,
       cashierUserId: manager.id,
       customerId: businessCustomer.id,
-      saleNumber: 'SAL-20260329-0001',
-      receiptNumber: 'RCP-20260329-0001',
+      saleNumber: 'SAL-20260612-0001',
+      receiptNumber: 'RCP-20260612-0001',
       customerName: businessCustomer.businessName,
       customerPhone: businessCustomer.phone,
-      subtotal: 950,
-      taxAmount: 114,
+      subtotal: 35920,
+      taxAmount: 4310.4,
       discountAmount: 0,
-      totalAmount: 1064,
+      totalAmount: 40230.4,
       changeDue: 0,
       paymentMethod: 'Customer Credit',
       isCreditSale: true,
-      loyaltyPointsEarned: 10,
+      loyaltyPointsEarned: 0,
       loyaltyPointsRedeemed: 0,
       loyaltyDiscountAmount: 0,
-      notes: 'Seed credit sale for business customer.',
+      notes: 'Seed bulk credit sale — cement and rebar for construction project.',
       cashierName: manager.name,
       items: {
         create: [
-          {
-            productId: products[17].id,
-            productName: products[17].name,
-            qty: 3,
-            unitPrice: 220,
-            lineTotal: 660
-          },
-          {
-            productId: products[18].id,
-            productName: products[18].name,
-            qty: 2,
-            unitPrice: 145,
-            lineTotal: 290
-          }
+          { productId: products[21].id, productName: products[21].name, qty: 40, unitPrice: 290, lineTotal: 11600 },
+          { productId: products[23].id, productName: products[23].name, qty: 30, unitPrice: 290, lineTotal: 8700 },
+          { productId: products[8].id, productName: products[8].name, qty: 60, unitPrice: 85, lineTotal: 5100 },
+          { productId: products[18].id, productName: products[18].name, qty: 15, unitPrice: 680, lineTotal: 10200 }
         ]
       }
-    }
-  });
-
-  await prisma.customerLoyaltyLedger.create({
-    data: {
-      shopId: shop.id,
-      customerId: businessCustomer.id,
-      saleId: businessCreditSale.id,
-      type: CustomerLoyaltyLedgerType.EARNED,
-      points: 10,
-      balanceAfter: 10,
-      note: `Earned from sale ${businessCreditSale.saleNumber}.`
     }
   });
 
@@ -1005,9 +843,9 @@ async function main() {
       shopId: shop.id,
       customerId: businessCustomer.id,
       saleId: businessCreditSale.id,
-      dueDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10),
-      originalAmount: 1064,
-      balance: 1064,
+      dueDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 8),
+      originalAmount: 40230.4,
+      balance: 40230.4,
       status: CustomerCreditStatus.OPEN
     }
   });
@@ -1016,9 +854,9 @@ async function main() {
     data: {
       shopId: shop.id,
       customerCreditLedgerId: businessReceivable.id,
-      amount: 400,
+      amount: 20000,
       method: 'Bank Transfer',
-      referenceNumber: 'AR-20260330-0400',
+      referenceNumber: 'AR-20260615-20000',
       paidAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4),
       createdByUserId: manager.id
     }
@@ -1026,113 +864,53 @@ async function main() {
 
   await prisma.customerCreditLedger.update({
     where: { id: businessReceivable.id },
-    data: {
-      balance: 664,
-      status: CustomerCreditStatus.OVERDUE
-    }
+    data: { balance: 20230.4, status: CustomerCreditStatus.OVERDUE }
   });
 
-  await prisma.product.update({
-    where: { id: products[17].id },
-    data: {
-      stockQty: { decrement: 3 }
-    }
-  });
+  for (const [index, qty] of [[21, 40], [23, 30], [8, 60], [18, 15]] as const) {
+    await prisma.product.update({ where: { id: products[index].id }, data: { stockQty: { decrement: qty } } });
+    await prisma.inventoryMovement.create({
+      data: { shopId: shop.id, productId: products[index].id, type: 'SALE_COMPLETED', qtyChange: -qty, referenceId: businessCreditSale.id, userId: manager.id, notes: 'Seed bulk credit sale' }
+    });
+  }
 
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[17].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -3,
-      referenceId: businessCreditSale.id,
-      userId: manager.id,
-      notes: 'Seed business credit sale'
-    }
-  });
-
-  await prisma.product.update({
-    where: { id: products[18].id },
-    data: {
-      stockQty: { decrement: 2 }
-    }
-  });
-
-  await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[18].id,
-      type: 'SALE_COMPLETED',
-      qtyChange: -2,
-      referenceId: businessCreditSale.id,
-      userId: manager.id,
-      notes: 'Seed business credit sale'
-    }
-  });
-
+  // --- Branch transfer ---
   const stockTransfer = await prisma.stockTransfer.create({
     data: {
       fromShopId: shop.id,
       toShopId: branchShop.id,
       createdByUserId: manager.id,
       receivedByUserId: manager.id,
-      transferNumber: 'TRF-20260330-0001',
+      transferNumber: 'TRF-20260615-0001',
       status: 'RECEIVED',
-      notes: 'Rebalanced espresso inventory to the east branch after a strong morning rush.',
+      notes: 'Rebalanced paint inventory to the south branch after weekend stock depletion.',
       sentAt: new Date(Date.now() - 1000 * 60 * 60 * 12),
       receivedAt: new Date(Date.now() - 1000 * 60 * 60 * 10),
       items: {
         create: [
           {
-            fromProductId: products[0].id,
-            toProductId: branchEspresso.id,
-            productNameSnapshot: products[0].name,
-            destinationProductNameSnapshot: branchEspresso.name,
-            qty: 4
+            fromProductId: products[18].id,
+            toProductId: branchPaint4L.id,
+            productNameSnapshot: products[18].name,
+            destinationProductNameSnapshot: branchPaint4L.name,
+            qty: 6
           }
         ]
       }
     }
   });
 
-  await prisma.product.update({
-    where: { id: products[0].id },
-    data: {
-      stockQty: { decrement: 4 }
-    }
-  });
-
+  await prisma.product.update({ where: { id: products[18].id }, data: { stockQty: { decrement: 6 } } });
   await prisma.inventoryMovement.create({
-    data: {
-      shopId: shop.id,
-      productId: products[0].id,
-      type: 'TRANSFER_OUT',
-      qtyChange: -4,
-      referenceId: stockTransfer.id,
-      userId: manager.id,
-      notes: 'Seed branch transfer out'
-    }
+    data: { shopId: shop.id, productId: products[18].id, type: 'TRANSFER_OUT', qtyChange: -6, referenceId: stockTransfer.id, userId: manager.id, notes: 'Seed branch transfer out' }
   });
 
-  await prisma.product.update({
-    where: { id: branchEspresso.id },
-    data: {
-      stockQty: { increment: 4 }
-    }
-  });
-
+  await prisma.product.update({ where: { id: branchPaint4L.id }, data: { stockQty: { increment: 6 } } });
   await prisma.inventoryMovement.create({
-    data: {
-      shopId: branchShop.id,
-      productId: branchEspresso.id,
-      type: 'TRANSFER_IN',
-      qtyChange: 4,
-      referenceId: stockTransfer.id,
-      userId: manager.id,
-      notes: 'Seed branch transfer in'
-    }
+    data: { shopId: branchShop.id, productId: branchPaint4L.id, type: 'TRANSFER_IN', qtyChange: 6, referenceId: stockTransfer.id, userId: manager.id, notes: 'Seed branch transfer in' }
   });
 
+  // --- Closed cash session ---
   const seededCashSession = await prisma.cashSession.create({
     data: {
       shopId: shop.id,
@@ -1140,95 +918,46 @@ async function main() {
       openedAt: new Date(Date.now() - 1000 * 60 * 60 * 9),
       openingFloat: 500,
       closedAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
-      closingExpected: 500,
-      closingActual: 495,
-      variance: -5,
-      notes: 'Seeded closeout with a small short count after the drawer recount.',
+      closingExpected: 5775.2,
+      closingActual: 5770,
+      variance: -5.2,
+      notes: 'Seeded closeout — small short count after recount.',
       status: CashSessionStatus.CLOSED
     }
   });
 
+  // --- Activity log ---
   await prisma.activityLog.createMany({
     data: [
-      {
-        shopId: shop.id,
-        userId: owner.id,
-        action: 'SHOP_ONBOARDED',
-        entityType: 'Shop',
-        entityId: shop.id,
-        description: `Completed onboarding for ${shop.name}.`
-      },
-      {
-        shopId: shop.id,
-        userId: manager.id,
-        action: 'PURCHASE_RECEIVED',
-        entityType: 'PurchaseOrder',
-        entityId: purchase.id,
-        description: `Received purchase ${purchase.purchaseNumber}.`
-      },
-      {
-        shopId: shop.id,
-        userId: manager.id,
-        action: 'SUPPLIER_RETURN_POSTED',
-        entityType: 'SupplierReturn',
-        entityId: supplierReturn.id,
-        description: `Posted supplier return ${supplierReturn.returnNumber}.`
-      },
-      {
-        shopId: shop.id,
-        userId: manager.id,
-        action: 'STOCK_TRANSFER_SENT',
-        entityType: 'StockTransfer',
-        entityId: stockTransfer.id,
-        description: `Sent stock transfer ${stockTransfer.transferNumber}.`
-      },
-      {
-        shopId: shop.id,
-        userId: cashier.id,
-        action: 'REGISTER_CLOSED',
-        entityType: 'CashSession',
-        entityId: seededCashSession.id,
-        description: 'Closed a seeded register session after end-of-day count.'
-      }
+      { shopId: shop.id, userId: owner.id, action: 'SHOP_ONBOARDED', entityType: 'Shop', entityId: shop.id, description: `Completed onboarding for ${shop.name}.` },
+      { shopId: shop.id, userId: manager.id, action: 'PURCHASE_RECEIVED', entityType: 'PurchaseOrder', entityId: purchase.id, description: `Received purchase ${purchase.purchaseNumber}.` },
+      { shopId: shop.id, userId: manager.id, action: 'SUPPLIER_RETURN_POSTED', entityType: 'SupplierReturn', entityId: supplierReturn.id, description: `Posted supplier return ${supplierReturn.returnNumber}.` },
+      { shopId: shop.id, userId: manager.id, action: 'STOCK_TRANSFER_SENT', entityType: 'StockTransfer', entityId: stockTransfer.id, description: `Sent stock transfer ${stockTransfer.transferNumber}.` },
+      { shopId: shop.id, userId: cashier.id, action: 'REGISTER_CLOSED', entityType: 'CashSession', entityId: seededCashSession.id, description: 'Closed register session after end-of-day count.' }
     ]
   });
 
+  // --- Auth audit log ---
   await prisma.authAuditLog.createMany({
     data: [
-      {
-        userId: owner.id,
-        shopId: shop.id,
-        action: 'LOGIN_SUCCESS',
-        email: owner.email,
-        createdAt: new Date(Date.now() - 1000 * 60 * 20)
-      },
-      {
-        userId: manager.id,
-        shopId: shop.id,
-        action: 'LOGIN_SUCCESS',
-        email: manager.email,
-        createdAt: new Date(Date.now() - 1000 * 60 * 70)
-      },
-      {
-        userId: cashier.id,
-        shopId: shop.id,
-        action: 'LOGIN_SUCCESS',
-        email: cashier.email,
-        createdAt: new Date(Date.now() - 1000 * 60 * 140)
-      }
+      { userId: owner.id, shopId: shop.id, action: 'LOGIN_SUCCESS', email: owner.email, createdAt: new Date(Date.now() - 1000 * 60 * 20) },
+      { userId: manager.id, shopId: shop.id, action: 'LOGIN_SUCCESS', email: manager.email, createdAt: new Date(Date.now() - 1000 * 60 * 70) },
+      { userId: cashier.id, shopId: shop.id, action: 'LOGIN_SUCCESS', email: cashier.email, createdAt: new Date(Date.now() - 1000 * 60 * 140) }
     ]
   });
 
+  // --- Document sequences ---
   await prisma.documentSequence.createMany({
     data: [
-      { shopId: shop.id, type: DocumentSequenceType.SALE, dateKey: '20260325', value: 0 },
-      { shopId: shop.id, type: DocumentSequenceType.RECEIPT, dateKey: '20260325', value: 0 },
-      { shopId: shop.id, type: DocumentSequenceType.PURCHASE, dateKey: '20260325', value: 1 },
-      { shopId: shop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260330', value: 1 },
-      { shopId: branchShop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260330', value: 0 }
+      { shopId: shop.id, type: DocumentSequenceType.SALE, dateKey: '20260610', value: 1 },
+      { shopId: shop.id, type: DocumentSequenceType.RECEIPT, dateKey: '20260610', value: 1 },
+      { shopId: shop.id, type: DocumentSequenceType.PURCHASE, dateKey: '20260601', value: 1 },
+      { shopId: shop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260615', value: 1 },
+      { shopId: branchShop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260615', value: 0 }
     ]
   });
 
+  // --- Worker jobs ---
   await prisma.workerJob.createMany({
     data: [
       { shopId: shop.id, type: WorkerJobType.LOW_STOCK_SCAN },
@@ -1236,8 +965,8 @@ async function main() {
     ]
   });
 
-  console.log('Seeded successfully');
-  console.log('Owner: owner@vertexpos.local / password123');
+  console.log('Seeded successfully — ProBuild Hardware Supply');
+  console.log('Owner:   owner@vertexpos.local / password123');
   console.log('Manager: manager@vertexpos.local / password123');
   console.log('Cashier: cashier@vertexpos.local / password123');
 }

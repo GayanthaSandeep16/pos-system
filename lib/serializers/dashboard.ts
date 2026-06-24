@@ -52,7 +52,7 @@ export function serializeRecentSale(sale: RecentSaleCardRecord): SerializedRecen
     items: sale.items.map((item) => ({
       id: item.id,
       productName: item.productName,
-      qty: item.qty,
+      qty: Number(item.qty),
       unitPrice: item.unitPrice.toString(),
       lineTotal: item.lineTotal.toString()
     }))
@@ -91,8 +91,8 @@ export function serializeLowStockProduct(product: LowStockCardProductRecord): Se
   return {
     id: product.id,
     name: product.name,
-    stockQty: product.stockQty,
-    reorderPoint: product.reorderPoint,
+    stockQty: Number(product.stockQty),
+    reorderPoint: Number(product.reorderPoint),
     price: product.price.toString(),
     category: product.category
   };

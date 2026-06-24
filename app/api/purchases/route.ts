@@ -114,7 +114,7 @@ export async function POST(request: Request) {
           ? 1
           : product.uomConversions.find((conversion) => conversion.unitOfMeasureId === item.unitOfMeasureId)?.ratioToBase;
 
-      if (!ratioToBase || ratioToBase <= 0) {
+      if (!ratioToBase || Number(ratioToBase) <= 0) {
         return NextResponse.json(
           { error: `No valid conversion exists for ${product.name} and the selected unit.` },
           { status: 400 }
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
           notes: parsed.data.notes,
           items: purchaseDetail.items.map((item) => ({
             purchaseItemId: item.id,
-            qtyReceived: item.qty
+            qtyReceived: Number(item.qty)
           }))
         });
       }

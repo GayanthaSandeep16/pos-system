@@ -102,8 +102,8 @@ const sections: Array<{ title: string; links: NavLink[] }> = [
       },
       {
         href: '/parked-sales',
-        label: 'Saved carts',
-        description: 'Review held carts and printable customer quotes.',
+        label: 'Quotes',
+        description: 'Hold contractor quotes and manage saved work orders.',
         icon: 'sales',
         minRole: 'CASHIER'
       },
@@ -455,7 +455,7 @@ export default function AppSidebar({
               <>
                 <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-emerald-700">Vertex POS</div>
                 <div className="mt-1 truncate text-xl font-black text-stone-950">{shopName}</div>
-                <div className="mt-1 text-sm text-stone-500">Modern back office for checkout, stock, and operations.</div>
+                <div className="mt-1 text-sm text-stone-500">Hardware & materials POS — stock, sales, and supplier ops.</div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <span className="inline-flex rounded-full border border-stone-200 bg-stone-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-600">
                     {shopTypeLabel}
@@ -504,7 +504,7 @@ export default function AppSidebar({
           <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-700">Current focus</div>
           <div className="mt-2 text-lg font-black text-stone-950">{activeLink?.label ?? 'Workspace'}</div>
           <p className="mt-2 text-sm leading-6 text-stone-600">
-            {activeLink?.description ?? 'Move between sales, catalog, and back-office work without losing context.'}
+            {activeLink?.description ?? 'Navigate between checkout, material stock, and supplier orders.'}
           </p>
         </div>
       ) : null}
@@ -557,19 +557,19 @@ export default function AppSidebar({
 
       {!isCollapsed ? (
         <div className="rounded-[30px] border border-stone-200/80 bg-white/82 p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Fast lane</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Quick access</div>
           <div className="mt-3 grid grid-cols-3 gap-2">
-            {visibleSections
-              .flatMap((section) => section.links)
-              .slice(0, 3)
+            {['/checkout', '/inventory', '/purchases']
+              .map((href) => visibleSections.flatMap((s) => s.links).find((l) => l.href === href))
+              .filter(Boolean)
               .map((item) => (
                 <Link
-                  key={item.href}
-                  href={item.href}
+                  key={item!.href}
+                  href={item!.href}
                   onClick={() => setIsMobileOpen(false)}
                   className="rounded-2xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-center text-xs font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-white hover:text-stone-950"
                 >
-                  {item.label}
+                  {item!.label}
                 </Link>
               ))}
           </div>

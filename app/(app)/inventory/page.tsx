@@ -92,8 +92,8 @@ export default async function InventoryPage() {
           name: product.name,
           sku: product.sku,
           barcode: product.barcode,
-          stockQty: product.stockQty,
-          reorderPoint: product.reorderPoint,
+          stockQty: Number(product.stockQty),
+          reorderPoint: Number(product.reorderPoint),
           baseUnitOfMeasure: product.baseUnitOfMeasure,
           variants: product.variants.map((variant) => ({
             id: variant.id,
@@ -107,7 +107,7 @@ export default async function InventoryPage() {
           uomConversions: product.uomConversions.map((conversion) => ({
             id: conversion.id,
             unitOfMeasureId: conversion.unitOfMeasureId,
-            ratioToBase: conversion.ratioToBase,
+            ratioToBase: Number(conversion.ratioToBase),
             unitOfMeasure: conversion.unitOfMeasure
           })),
           trackBatches: product.trackBatches,
@@ -116,7 +116,7 @@ export default async function InventoryPage() {
             id: batch.id,
             lotNumber: batch.lotNumber,
             expiryDate: batch.expiryDate?.toISOString() ?? null,
-            quantity: batch.quantity
+            quantity: Number(batch.quantity)
           })),
           isActive: product.isActive
         }))}
@@ -129,7 +129,7 @@ export default async function InventoryPage() {
           id: batch.id,
           lotNumber: batch.lotNumber,
           expiryDate: batch.expiryDate?.toISOString() ?? null,
-          quantity: batch.quantity,
+          quantity: Number(batch.quantity),
           receivedAt: batch.receivedAt.toISOString(),
           notes: batch.notes,
           product: {
@@ -143,7 +143,7 @@ export default async function InventoryPage() {
         movements={movements.map((movement) => ({
           id: movement.id,
           type: movement.type,
-          qtyChange: movement.qtyChange,
+          qtyChange: Number(movement.qtyChange),
           referenceId: movement.referenceId,
           notes: movement.notes,
           reasonLabel: movement.reason?.label ?? null,

@@ -61,6 +61,9 @@ export default async function ProductsPage() {
           orderBy: { effectiveDate: 'desc' },
           take: 5
         },
+        attributes: {
+          orderBy: { key: 'asc' }
+        },
         batches: {
           orderBy: [{ expiryDate: 'asc' }, { receivedAt: 'desc' }]
         }
@@ -111,17 +114,20 @@ export default async function ProductsPage() {
             effectiveDate: entry.effectiveDate.toISOString(),
             createdAt: entry.createdAt.toISOString()
           })),
+          stockQty: Number(product.stockQty),
+          reorderPoint: Number(product.reorderPoint),
           uomConversions: product.uomConversions.map((conversion) => ({
             id: conversion.id,
             unitOfMeasureId: conversion.unitOfMeasureId,
-            ratioToBase: conversion.ratioToBase,
+            ratioToBase: Number(conversion.ratioToBase),
             unitOfMeasure: conversion.unitOfMeasure
           })),
+          attributes: product.attributes,
           batches: product.batches.map((batch) => ({
             id: batch.id,
             lotNumber: batch.lotNumber,
             expiryDate: batch.expiryDate?.toISOString() ?? null,
-            quantity: batch.quantity
+            quantity: Number(batch.quantity)
           }))
         }))}
         categories={categories}

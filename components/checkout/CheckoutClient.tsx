@@ -38,6 +38,11 @@ import {
 import { calculateTaxBreakdown, sanitizeDefaultPaymentMethods, type TaxModeValue } from '@/lib/shop-settings';
 
 type Category = { id: string; name: string };
+type UomConversion = {
+  id: string;
+  ratioToBase: number;
+  unitOfMeasure: { id: string; name: string; code: string };
+};
 type Product = {
   id: string;
   productId: string;
@@ -51,8 +56,9 @@ type Product = {
   categoryId: string | null;
   imageUrl: string | null;
   category?: { id: string; name: string } | null;
+  uomConversions: UomConversion[];
 };
-type CartItem = Product & { qty: number };
+type CartItem = Product & { qty: number; selectedUomId: string | null; displayRatioToBase: number };
 type Customer = {
   id: string;
   type: string;
@@ -148,8 +154,12 @@ function getReservedQtyForProduct(items: CartItem[], productId: string, exceptOp
   return items.reduce((sum, item) => {
     if (item.productId !== productId) return sum;
     if (exceptOptionId && item.id === exceptOptionId) return sum;
-    return sum + item.qty;
+    return sum + item.qty * item.displayRatioToBase;
   }, 0);
+}
+
+function formatQty(qty: number) {
+  return Number(qty.toFixed(4)).toString();
 }
 
 function getQueuedSaleStatusLabel(status: OfflineQueuedSale['status']) {
@@ -258,7 +268,7 @@ function buildInitialCheckoutPersistenceState({
       restoreNotes.push(`${product.name} was reduced to ${nextQty} based on current stock.`);
     }
 
-    restoredCart.push({ ...product, qty: nextQty });
+    restoredCart.push({ ...product, qty: nextQty, selectedUomId: null, displayRatioToBase: 1 });
   }
 
   restored.selectedCategory = draft.selectedCategory;
@@ -314,6 +324,7 @@ export default function CheckoutClient({
   receiptHeader,
   receiptFooter,
   receiptWidth,
+  loyaltyEnabled,
   initialParkedSales
 }: {
   products: Product[];
@@ -341,6 +352,7 @@ export default function CheckoutClient({
   receiptHeader: string | null;
   receiptFooter: string | null;
   receiptWidth: '58mm' | '80mm';
+  loyaltyEnabled: boolean;
   initialParkedSales: ParkedSale[];
 }) {
   const router = useRouter();
@@ -405,6 +417,8 @@ export default function CheckoutClient({
   const [holding, setHolding] = useState<'SAVED_CART' | 'QUOTE' | null>(null);
   const [resumeLoadingId, setResumeLoadingId] = useState<string | null>(null);
   const [cancelLoadingId, setCancelLoadingId] = useState<string | null>(null);
+  const [offlineQueueOpen, setOfflineQueueOpen] = useState(false);
+  const [customerSectionOpen, setCustomerSectionOpen] = useState(false);
   const hasSearchFilters = Boolean(query.trim() || selectedCategory);
 
   const filtered = useMemo(() => {
@@ -451,7 +465,7 @@ export default function CheckoutClient({
 
   const productMap = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const itemCount = cart.reduce((sum, item) => sum + item.qty, 0);
-  const subtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
+  const subtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty * item.displayRatioToBase, 0);
   const manualDiscount = Number(discountAmount || 0);
   const loyaltyDiscount = Number(loyaltyPointsToRedeem || 0);
   const discount = manualDiscount + loyaltyDiscount;
@@ -619,10 +633,11 @@ export default function CheckoutClient({
     setError('');
     setParkedFeedback('');
     const existing = cartRef.current.find((item) => item.id === product.id);
-    const reservedQty = getReservedQtyForProduct(cartRef.current, product.productId);
+    const reservedBaseQty = getReservedQtyForProduct(cartRef.current, product.productId);
 
     if (existing) {
-      if (reservedQty + 1 > product.stockQty) {
+      const addedBaseQty = existing.displayRatioToBase;
+      if (reservedBaseQty + addedBaseQty > product.stockQty) {
         setError(`Cannot oversell. ${product.name} only has ${product.stockQty} in stock.`);
         return false;
       }
@@ -635,12 +650,12 @@ export default function CheckoutClient({
       return false;
     }
 
-    if (reservedQty + 1 > product.stockQty) {
+    if (reservedBaseQty + 1 > product.stockQty) {
       setError(`Cannot oversell. ${product.name} only has ${product.stockQty} in stock.`);
       return false;
     }
 
-    setCart((current) => [...current, { ...product, qty: 1 }]);
+    setCart((current) => [...current, { ...product, qty: 1, selectedUomId: null, displayRatioToBase: 1 }]);
     return true;
   }
 
@@ -656,13 +671,54 @@ export default function CheckoutClient({
       const nextQty = direction === 'increase' ? existing.qty + 1 : existing.qty - 1;
       if (nextQty <= 0) return current.filter((item) => item.id !== optionId);
 
-      const reservedOtherQty = getReservedQtyForProduct(current, product.productId, optionId);
-      if (reservedOtherQty + nextQty > product.stockQty) {
+      const reservedOtherBaseQty = getReservedQtyForProduct(current, product.productId, optionId);
+      const nextBaseQty = nextQty * existing.displayRatioToBase;
+      if (reservedOtherBaseQty + nextBaseQty > product.stockQty) {
         setError(`Cannot oversell. ${product.name} only has ${product.stockQty} in stock.`);
         return current;
       }
 
       return current.map((item) => (item.id === optionId ? { ...item, qty: nextQty } : item));
+    });
+  }
+
+  function setCartItemQtyDirect(optionId: string, rawValue: string) {
+    const product = productMap.get(optionId);
+    if (!product) return;
+    const nextQty = parseFloat(rawValue);
+    if (!Number.isFinite(nextQty) || nextQty <= 0) return;
+    setError('');
+    setScanFeedback(null);
+    setParkedFeedback('');
+    setCart((current) => {
+      const existing = current.find((item) => item.id === optionId);
+      if (!existing) return current;
+      const reservedOtherBaseQty = getReservedQtyForProduct(current, product.productId, optionId);
+      const nextBaseQty = nextQty * existing.displayRatioToBase;
+      if (reservedOtherBaseQty + nextBaseQty > product.stockQty) {
+        setError(`Cannot oversell. ${product.name} only has ${product.stockQty} in stock.`);
+        return current;
+      }
+      return current.map((item) => (item.id === optionId ? { ...item, qty: nextQty } : item));
+    });
+  }
+
+  function updateCartItemUom(optionId: string, uomId: string | null, ratioToBase: number) {
+    const product = productMap.get(optionId);
+    if (!product) return;
+    setError('');
+    setCart((current) => {
+      const existing = current.find((item) => item.id === optionId);
+      if (!existing) return current;
+      const reservedOtherBaseQty = getReservedQtyForProduct(current, product.productId, optionId);
+      const nextBaseQty = existing.qty * ratioToBase;
+      if (reservedOtherBaseQty + nextBaseQty > product.stockQty) {
+        setError(`Not enough stock. ${product.name} only has ${product.stockQty} base units available.`);
+        return current;
+      }
+      return current.map((item) =>
+        item.id === optionId ? { ...item, selectedUomId: uomId, displayRatioToBase: ratioToBase } : item
+      );
     });
   }
 
@@ -774,7 +830,7 @@ export default function CheckoutClient({
         variantId: item.variantId,
         productName: item.name,
         variantLabel: item.variantLabel,
-        qty: item.qty,
+        qty: item.qty * item.displayRatioToBase,
         priceSnapshot: includePriceSnapshot ? roundCurrency(Number(item.price)) : null
       }))
     };
@@ -823,9 +879,9 @@ export default function CheckoutClient({
       items: cart.map((item) => ({
         id: item.id,
         productName: item.variantLabel ? `${item.name} (${item.variantLabel})` : item.name,
-        qty: item.qty,
+        qty: item.qty * item.displayRatioToBase,
         unitPrice: Number(item.price).toFixed(2),
-        lineTotal: roundCurrency(Number(item.price) * item.qty).toFixed(2)
+        lineTotal: roundCurrency(Number(item.price) * item.qty * item.displayRatioToBase).toFixed(2)
       }))
     };
   }
@@ -993,7 +1049,7 @@ export default function CheckoutClient({
       query,
       cart: cart.map((item) => ({
         optionId: item.id,
-        qty: item.qty
+        qty: item.qty * item.displayRatioToBase
       })),
       discountAmount,
       customerSearch,
@@ -1178,7 +1234,7 @@ export default function CheckoutClient({
       setCart(
         parkedSale.items.map((item) => {
           const option = productMap.get(item.productVariantId ?? item.productId)!;
-          return { ...option, qty: item.qty };
+          return { ...option, qty: item.qty, selectedUomId: null, displayRatioToBase: 1 };
         })
       );
       setSelectedCustomerId(parkedSale.customerId ?? null);
@@ -1247,8 +1303,8 @@ export default function CheckoutClient({
         continue;
       }
 
-      const reservedQty = getReservedQtyForProduct(restoredCart, option.productId);
-      const availableQty = Math.max(option.stockQty - reservedQty, 0);
+      const reservedBaseQty = getReservedQtyForProduct(restoredCart, option.productId);
+      const availableQty = Math.max(option.stockQty - reservedBaseQty, 0);
       const resolvedQty = Math.min(item.qty, availableQty);
 
       if (resolvedQty <= 0) {
@@ -1260,7 +1316,7 @@ export default function CheckoutClient({
         restoreNotes.push(`${option.name} was reduced from ${item.qty} to ${resolvedQty} based on current stock.`);
       }
 
-      restoredCart.push({ ...option, qty: resolvedQty });
+      restoredCart.push({ ...option, qty: resolvedQty, selectedUomId: null, displayRatioToBase: 1 });
     }
 
     if (!restoredCart.length) {
@@ -1405,98 +1461,103 @@ export default function CheckoutClient({
   return (
     <div className="space-y-6">
       <Card>
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${
-                  isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'
-                }`}
-              >
-                {isOnline ? 'Online' : 'Offline'}
-              </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${
+                isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'
+              }`}
+            >
+              {isOnline ? 'Online' : 'Offline'}
+            </span>
+            {queuedSales.length > 0 && (
               <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-600">
-                {queuedSales.length} unsynced sale(s)
+                {queuedSales.length} queued
               </span>
-              {conflictedQueuedSales.length ? (
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
-                  {conflictedQueuedSales.length} conflict(s)
-                </span>
-              ) : null}
-            </div>
-            <h2 className="mt-3 text-2xl font-black text-stone-950">Offline-ready checkout</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-500">
-              Cart drafts persist locally, offline-completed sales queue for replay, and queued receipts stay printable until the branch reconnects.
-            </p>
+            )}
+            {conflictedQueuedSales.length > 0 && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
+                {conflictedQueuedSales.length} conflict(s)
+              </span>
+            )}
+            {offlineCheckoutBlocked && (
+              <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700">
+                Offline checkout blocked
+              </span>
+            )}
+            {isStockSnapshotStale && !offlineCheckoutBlocked && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
+                Stock snapshot stale ({Math.ceil(stockSnapshotAgeMinutes)}m)
+              </span>
+            )}
+            {lastSyncedSale && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+                Last synced: {lastSyncedSale.receiptNumber}
+              </span>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setOfflineQueueOpen(!offlineQueueOpen)}
+            className="rounded-full border border-stone-200 bg-stone-50 px-4 py-1.5 text-xs font-semibold text-stone-600 hover:border-stone-300 hover:bg-white transition"
+          >
+            {offlineQueueOpen ? 'Hide offline queue' : 'Offline queue'}
+          </button>
+        </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-[22px] border border-stone-200 bg-stone-50 px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Queued</div>
-              <div className="mt-1 text-2xl font-black text-stone-950">{queuedSales.length}</div>
-            </div>
-            <div className="rounded-[22px] border border-stone-200 bg-stone-50 px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Pending sync</div>
-              <div className="mt-1 text-2xl font-black text-sky-700">{pendingQueuedSales.length + failedQueuedSales.length}</div>
-            </div>
-            <div className="rounded-[22px] border border-stone-200 bg-stone-50 px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Stock age</div>
-              <div className={`mt-1 text-2xl font-black ${isStockSnapshotStale ? 'text-amber-700' : 'text-emerald-700'}`}>
-                {Number.isFinite(stockSnapshotAgeMinutes) ? `${Math.ceil(stockSnapshotAgeMinutes)}m` : 'Unknown'}
+        {offlineQueueOpen && (
+          <>
+            <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+              <div className={`rounded-[24px] border px-4 py-4 text-sm ${
+                offlineCheckoutBlocked
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : !isOnline && isStockSnapshotStale
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-stone-200 bg-stone-50 text-stone-700'
+              }`}>
+                <div className="font-semibold text-stone-900">Offline stock safeguard</div>
+                <div className="mt-2 leading-6">
+                  {offlineCheckoutBlocked
+                    ? `This branch is offline and the stock snapshot is older than ${offlineStockMaxAgeMinutes} minutes, so offline selling is locked until checkout is refreshed online.`
+                    : !isOnline && isStockSnapshotStale
+                      ? `This branch is offline and the stock snapshot is stale. Offline checkout is still allowed in warning mode, but queued sales may need conflict review when sync resumes.`
+                      : `The current stock snapshot was captured ${Math.ceil(stockSnapshotAgeMinutes)} minute(s) ago. Offline checkout will warn or lock based on the branch rule in settings.`}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!queuedSales.length || syncingQueue || !isOnline}
+                  onClick={() => void syncQueuedSalesNow()}
+                >
+                  {syncingQueue ? 'Syncing queued sales...' : 'Retry sync now'}
+                </Button>
+                {activeReceiptSale ? (
+                  <Button type="button" variant="secondary" onClick={() => setActiveReceiptId(activeReceiptSale.id)}>
+                    Open queued receipt
+                  </Button>
+                ) : null}
+                {lastSyncedSale ? (
+                  <Link href={`/print/receipt/${lastSyncedSale.id}`} className="inline-flex">
+                    <Button type="button" className="w-full justify-center">
+                      Open last synced receipt
+                    </Button>
+                  </Link>
+                ) : null}
               </div>
             </div>
-          </div>
-        </div>
 
-        <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
-          <div className={`rounded-[24px] border px-4 py-4 text-sm ${
-            offlineCheckoutBlocked
-              ? 'border-red-200 bg-red-50 text-red-800'
-              : !isOnline && isStockSnapshotStale
-                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                : 'border-stone-200 bg-stone-50 text-stone-700'
-          }`}>
-            <div className="font-semibold text-stone-900">Offline stock safeguard</div>
-            <div className="mt-2 leading-6">
-              {offlineCheckoutBlocked
-                ? `This branch is offline and the stock snapshot is older than ${offlineStockMaxAgeMinutes} minutes, so offline selling is locked until checkout is refreshed online.`
-                : !isOnline && isStockSnapshotStale
-                  ? `This branch is offline and the stock snapshot is stale. Offline checkout is still allowed in warning mode, but queued sales may need conflict review when sync resumes.`
-                  : `The current stock snapshot was captured ${Math.ceil(stockSnapshotAgeMinutes)} minute(s) ago. Offline checkout will warn or lock based on the branch rule in settings.`}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!queuedSales.length || syncingQueue || !isOnline}
-              onClick={() => void syncQueuedSalesNow()}
-            >
-              {syncingQueue ? 'Syncing queued sales...' : 'Retry sync now'}
-            </Button>
-            {activeReceiptSale ? (
-              <Button type="button" variant="secondary" onClick={() => setActiveReceiptId(activeReceiptSale.id)}>
-                Open queued receipt
-              </Button>
-            ) : null}
             {lastSyncedSale ? (
-              <Link href={`/print/receipt/${lastSyncedSale.id}`} className="inline-flex">
-                <Button type="button" className="w-full justify-center">
-                  Open last synced receipt
-                </Button>
-              </Link>
+              <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                Queued receipt {lastSyncedSale.localReceiptNumber} synced successfully as {lastSyncedSale.receiptNumber}.
+              </div>
             ) : null}
-          </div>
-        </div>
+          </>
+        )}
 
-        {lastSyncedSale ? (
-          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            Queued receipt {lastSyncedSale.localReceiptNumber} synced successfully as {lastSyncedSale.receiptNumber}.
-          </div>
-        ) : null}
-
-        {queuedSales.length ? (
+        {queuedSales.length && offlineQueueOpen ? (
           <div className="mt-6 space-y-3">
             {queuedSales.map((queuedSale) => (
               <div key={queuedSale.id} className="rounded-[24px] border border-stone-200 bg-white p-4">
@@ -1572,7 +1633,7 @@ export default function CheckoutClient({
         ) : null}
       </Card>
 
-      {activeReceiptSale ? (
+      {activeReceiptSale && offlineQueueOpen ? (
         <Card>
           <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
             <div>
@@ -1646,7 +1707,7 @@ export default function CheckoutClient({
             {filtered.map((product) => (
               <button key={product.id} type="button" onClick={() => { setScanFeedback(null); addToCart(product); }} className="rounded-[24px] border border-stone-200 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(245,245,244,0.92))] p-4 text-left shadow-[0_18px_36px_-30px_rgba(28,25,23,0.35)] transition hover:-translate-y-1 hover:border-emerald-300">
                 <div className="flex items-start gap-3">
-                  <div className="h-16 w-16 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50">
                     {product.imageUrl ? (
                       <Image
                         src={product.imageUrl}
@@ -1659,14 +1720,16 @@ export default function CheckoutClient({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-stone-900">{product.name}</div>
-                    <div className="mt-1 text-sm text-stone-500">{product.variantLabel ?? product.category?.name ?? 'Standard item'}</div>
-                    <div className="mt-2 text-xs text-stone-500">SKU: {product.sku ?? 'N/A'} / Barcode: {product.barcode ?? 'N/A'}</div>
+                    <div className="mt-0.5 text-sm text-stone-500">{product.variantLabel ?? product.category?.name ?? 'Standard item'}</div>
+                    {product.sku ? (
+                      <div className="mt-1 font-mono text-xs font-semibold text-stone-700">{product.sku}</div>
+                    ) : null}
                   </div>
                   <div className={`rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${product.stockQty <= 0 ? 'border-red-200 bg-red-50 text-red-700' : product.stockQty <= 5 ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{product.stockQty <= 0 ? 'Out' : product.stockQty <= 5 ? 'Low' : 'Ready'}</div>
                 </div>
                 <div className="mt-4 flex items-end justify-between gap-3">
-                  <div><div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-400">Selling price</div><div className="mt-1 text-2xl font-black text-emerald-700">{money(product.price, currencySymbol)}</div></div>
-                  <div className="text-right text-xs font-medium text-stone-500">{product.stockQty} in stock</div>
+                  <div><div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-400">Price / unit</div><div className="mt-1 text-2xl font-black text-emerald-700">{money(product.price, currencySymbol)}</div></div>
+                  <div className="text-right text-xs font-medium text-stone-500">{formatQty(product.stockQty)} in stock</div>
                 </div>
               </button>
             ))}
@@ -1720,19 +1783,51 @@ export default function CheckoutClient({
             {cart.length ? cart.map((item) => (
               <div key={item.id} className="rounded-[24px] border border-stone-200 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(245,245,244,0.9))] p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="font-semibold text-stone-900">{item.name}</div>
                     <div className="text-sm text-stone-500">{item.variantLabel ?? 'Base item'}</div>
-                    <div className="mt-1 text-xs text-stone-500">{money(item.price, currencySymbol)} each</div>
+                    <div className="mt-1 text-xs text-stone-500">{money(item.price, currencySymbol)} / base unit</div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="secondary" className="h-10 w-10 px-0" onClick={() => updateQty(item.id, 'decrease')}>-</Button>
-                    <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-2xl bg-white px-3 font-semibold text-stone-900">{item.qty}</span>
+                    <input
+                      type="number"
+                      step="0.001"
+                      min="0.001"
+                      value={item.qty}
+                      onChange={(e) => setCartItemQtyDirect(item.id, e.target.value)}
+                      className="h-10 w-20 rounded-2xl border border-stone-200 bg-white px-3 text-center text-sm font-semibold text-stone-900 outline-none focus:border-emerald-500"
+                    />
+                    {item.uomConversions.length > 0 ? (
+                      <select
+                        value={item.selectedUomId ?? ''}
+                        onChange={(e) => {
+                          const uomId = e.target.value || null;
+                          const ratio = uomId
+                            ? (item.uomConversions.find((c) => c.unitOfMeasure.id === uomId)?.ratioToBase ?? 1)
+                            : 1;
+                          updateCartItemUom(item.id, uomId, ratio);
+                        }}
+                        className="h-10 rounded-2xl border border-stone-200 bg-white px-3 text-sm text-stone-900 outline-none focus:border-emerald-500"
+                      >
+                        <option value="">base</option>
+                        {item.uomConversions.map((c) => (
+                          <option key={c.unitOfMeasure.id} value={c.unitOfMeasure.id}>
+                            {c.unitOfMeasure.code}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
                     <Button type="button" variant="secondary" className="h-10 w-10 px-0" onClick={() => updateQty(item.id, 'increase')}>+</Button>
                     <Button type="button" variant="ghost" className="h-10 px-3 text-xs uppercase tracking-[0.14em]" onClick={() => removeFromCart(item.id)}>Remove</Button>
                   </div>
                 </div>
-                <div className="mt-4 flex items-center justify-between rounded-[20px] border border-stone-200/80 bg-white/80 px-3 py-2.5 text-sm"><span className="text-stone-500">Line total</span><span className="font-semibold text-stone-900">{money(Number(item.price) * item.qty, currencySymbol)}</span></div>
+                {item.displayRatioToBase !== 1 ? (
+                  <div className="mt-2 text-xs text-stone-500">
+                    {formatQty(item.qty)} × {item.displayRatioToBase} = {formatQty(item.qty * item.displayRatioToBase)} base units
+                  </div>
+                ) : null}
+                <div className="mt-3 flex items-center justify-between rounded-[20px] border border-stone-200/80 bg-white/80 px-3 py-2.5 text-sm"><span className="text-stone-500">Line total</span><span className="font-semibold text-stone-900">{money(Number(item.price) * item.qty * item.displayRatioToBase, currencySymbol)}</span></div>
               </div>
             )) : (
               <div className="rounded-[24px] border border-dashed border-stone-300 bg-stone-50 p-6">
@@ -1743,54 +1838,80 @@ export default function CheckoutClient({
           </div>
 
           <div className="rounded-[26px] border border-stone-200 bg-stone-50/85 p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Customer and payment</div>
-            <p className="mt-1 text-sm text-stone-500">Attach a customer when you need history, loyalty, or receivables.</p>
-            {!canAcceptCash && !isCreditSale ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Open a register session first to accept cash payments. Non-cash payments can still be processed safely.</div> : null}
-
-            <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="text-sm font-semibold text-stone-900">Customer search</div>
-              <div className="mt-3 grid gap-3">
-                <Input placeholder="Search customer by name, phone, email, or business" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} />
-                <div className="flex flex-wrap gap-2">
-                  {filteredCustomers.map((customer) => (
-                    <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className={`rounded-full border px-3 py-2 text-sm transition ${selectedCustomerId === customer.id ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-white'}`}>
-                      {getCustomerDisplayName(customer)}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Customer and payment</div>
+                {selectedCustomer ? (
+                  <div className="mt-1 text-sm font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</div>
+                ) : (
+                  <p className="mt-1 text-sm text-stone-500">Attach a customer for loyalty, credit, or history.</p>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={() => setCustomerSectionOpen(!customerSectionOpen)}
+                className="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-xs font-semibold text-stone-600 hover:border-stone-300 hover:bg-stone-50 transition"
+              >
+                {customerSectionOpen ? 'Collapse' : selectedCustomer ? 'Edit customer' : 'Add customer'}
+              </button>
+            </div>
 
-              {selectedCustomer ? (
-                <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</div>
-                      <div className="text-stone-600">{selectedCustomer.phone || 'No phone'}{selectedCustomer.email ? ` / ${selectedCustomer.email}` : ''}</div>
-                      <div className="mt-1 text-xs text-stone-500">Points {selectedCustomer.loyaltyBalance} / Receivables {money(selectedCustomer.receivableBalance, currencySymbol)}</div>
+            {customerSectionOpen && (
+              <>
+                {!canAcceptCash && !isCreditSale ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Open a register session first to accept cash payments. Non-cash payments can still be processed safely.</div> : null}
+
+                <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
+                  <div className="text-sm font-semibold text-stone-900">Customer search</div>
+                  <div className="mt-3 grid gap-3">
+                    <Input placeholder="Search customer by name, phone, email, or business" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} />
+                    <div className="flex flex-wrap gap-2">
+                      {filteredCustomers.map((customer) => (
+                        <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className={`rounded-full border px-3 py-2 text-sm transition ${selectedCustomerId === customer.id ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-white'}`}>
+                          {getCustomerDisplayName(customer)}
+                        </button>
+                      ))}
                     </div>
-                    <Button type="button" variant="ghost" onClick={() => { setSelectedCustomerId(null); setCustomerSearch(''); setCustomerName(''); setCustomerPhone(''); setLoyaltyPointsToRedeem('0'); setIsCreditSale(false); }}>
-                      Clear
-                    </Button>
                   </div>
+
+                  {selectedCustomer ? (
+                    <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</div>
+                          <div className="text-stone-600">{selectedCustomer.phone || 'No phone'}{selectedCustomer.email ? ` / ${selectedCustomer.email}` : ''}</div>
+                          {loyaltyEnabled ? (
+                            <div className="mt-1 text-xs text-stone-500">Points {selectedCustomer.loyaltyBalance} / Receivables {money(selectedCustomer.receivableBalance, currencySymbol)}</div>
+                          ) : (
+                            <div className="mt-1 text-xs text-stone-500">Receivables {money(selectedCustomer.receivableBalance, currencySymbol)}</div>
+                          )}
+                        </div>
+                        <Button type="button" variant="ghost" onClick={() => { setSelectedCustomerId(null); setCustomerSearch(''); setCustomerName(''); setCustomerPhone(''); setLoyaltyPointsToRedeem('0'); setIsCreditSale(false); }}>
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <Input placeholder="Customer name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
-              <Input placeholder="Customer phone" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
-              <Input type="number" step="0.01" placeholder="Discount amount" value={discountAmount} onChange={(event) => setDiscountAmount(event.target.value)} />
-              <Input placeholder="Notes for this sale" value={notes} onChange={(event) => setNotes(event.target.value)} />
-            </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <Input placeholder="Customer name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
+                  <Input placeholder="Customer phone" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
+                  <Input type="number" step="0.01" placeholder="Discount amount" value={discountAmount} onChange={(event) => setDiscountAmount(event.target.value)} />
+                  <Input placeholder="Notes for this sale" value={notes} onChange={(event) => setNotes(event.target.value)} />
+                </div>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <Input type="number" min={0} placeholder="Redeem loyalty points" value={loyaltyPointsToRedeem} onChange={(event) => setLoyaltyPointsToRedeem(event.target.value)} />
-              <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-                <input type="checkbox" checked={isCreditSale} onChange={(event) => setIsCreditSale(event.target.checked)} />
-                Post as customer credit sale
-              </label>
-              <Input type="date" value={creditDueDate} onChange={(event) => setCreditDueDate(event.target.value)} disabled={!isCreditSale} />
-            </div>
+                <div className={`mt-4 grid gap-3 ${loyaltyEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+                  {loyaltyEnabled ? (
+                    <Input type="number" min={0} placeholder="Redeem loyalty points" value={loyaltyPointsToRedeem} onChange={(event) => setLoyaltyPointsToRedeem(event.target.value)} />
+                  ) : null}
+                  <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+                    <input type="checkbox" checked={isCreditSale} onChange={(event) => setIsCreditSale(event.target.checked)} />
+                    Post as customer credit sale
+                  </label>
+                  <Input type="date" value={creditDueDate} onChange={(event) => setCreditDueDate(event.target.value)} disabled={!isCreditSale} />
+                </div>
+              </>
+            )}
 
             {!isCreditSale ? <div className="mt-4 space-y-3">
               {payments.map((payment) => {
@@ -1829,7 +1950,9 @@ export default function CheckoutClient({
             <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal, currencySymbol)}</span></div>
             <div className="mt-2 flex justify-between"><span>Tax ({taxRate}%)</span><span>{money(taxAmount, currencySymbol)}</span></div>
             <div className="mt-2 flex justify-between"><span>Manual discount</span><span>-{money(manualDiscount, currencySymbol)}</span></div>
-            <div className="mt-2 flex justify-between"><span>Loyalty discount</span><span>-{money(loyaltyDiscount, currencySymbol)}</span></div>
+            {loyaltyEnabled ? (
+              <div className="mt-2 flex justify-between"><span>Loyalty discount</span><span>-{money(loyaltyDiscount, currencySymbol)}</span></div>
+            ) : null}
             <div className="mt-2 flex justify-between"><span>{isCreditSale ? 'Receivable' : 'Paid'}</span><span>{money(isCreditSale ? total : paymentSummary.totalPaid, currencySymbol)}</span></div>
             <div className="mt-2 flex justify-between"><span>Change</span><span>{money(paymentSummary.changeDue, currencySymbol)}</span></div>
             <div className="mt-3 flex justify-between border-t border-stone-200 pt-3 text-lg font-black text-stone-900"><span>Total</span><span>{money(total, currencySymbol)}</span></div>

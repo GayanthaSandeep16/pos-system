@@ -126,7 +126,7 @@ export default async function DashboardPage() {
   const stockCoverage =
     totalProducts > 0 ? Math.max(0, Math.round(((totalProducts - lowStockCount) / totalProducts) * 100)) : 100;
   const criticalLowStockCount = lowStockProducts.filter(
-    (product) => product.stockQty <= Math.max(1, Math.floor(product.reorderPoint / 2))
+    (product) => Number(product.stockQty) <= Math.max(1, Math.floor(Number(product.reorderPoint) / 2))
   ).length;
   const nextSteps = [
     totalProducts === 0
@@ -344,8 +344,8 @@ export default async function DashboardPage() {
                       {getInventoryMovementTypeLabel(movement.type)} / {dateTime(movement.createdAt)}
                     </div>
                   </div>
-                  <div className={`rounded-full px-3 py-1 text-lg font-black ${movement.qtyChange >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
-                    {movement.qtyChange > 0 ? `+${movement.qtyChange}` : movement.qtyChange}
+                  <div className={`rounded-full px-3 py-1 text-lg font-black ${Number(movement.qtyChange) >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                    {Number(movement.qtyChange) > 0 ? `+${Number(movement.qtyChange)}` : Number(movement.qtyChange)}
                   </div>
                 </div>
               ))

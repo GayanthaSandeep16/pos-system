@@ -8,7 +8,10 @@ const links = [
   { href: '/reports/sales', label: 'Sales' },
   { href: '/reports/inventory', label: 'Inventory' },
   { href: '/reports/profit', label: 'Profit' },
-  { href: '/reports/cashier', label: 'Cashier' }
+  { href: '/reports/cashier', label: 'Cashier' },
+  { href: '/reports/reorder', label: 'Reorder' },
+  { href: '/reports/aging', label: 'Aging' },
+  { href: '/reports/suppliers', label: 'Suppliers' }
 ] as const;
 
 export default function ReportsNav() {

@@ -117,14 +117,14 @@ export function serializeParkedSale(record: ParkedSaleRecord): SerializedParkedS
     cancelledAt: record.cancelledAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
-    itemCount: record.items.reduce((sum, item) => sum + item.qty, 0),
+    itemCount: record.items.reduce((sum, item) => sum + Number(item.qty), 0),
     items: record.items.map((item) => ({
       id: item.id,
       productId: item.productId,
       productVariantId: item.productVariantId ?? null,
       productName: item.productName,
       variantLabel: item.variantLabel ?? null,
-      qty: item.qty,
+      qty: Number(item.qty),
       unitPrice: item.unitPrice.toString(),
       lineTotal: item.lineTotal.toString(),
       createdAt: item.createdAt.toISOString()

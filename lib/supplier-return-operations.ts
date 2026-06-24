@@ -158,10 +158,10 @@ export async function postSupplierReturn({
         shopId,
         productId: item.productId,
         type: 'SUPPLIER_RETURN_POSTED',
-        qtyChange: -item.qty,
+        qtyChange: -Number(item.qty),
         referenceId: supplierReturn.id,
         userId,
-        notes: `Supplier return ${supplierReturn.returnNumber} (${item.qty} unit${item.qty === 1 ? '' : 's'})`
+        notes: `Supplier return ${supplierReturn.returnNumber} (${Number(item.qty)} unit${Number(item.qty) === 1 ? '' : 's'})`
       }
     });
   }
@@ -186,7 +186,7 @@ export async function postSupplierReturn({
     metadata: {
       supplierName: supplierReturn.supplier.name,
       lineCount: supplierReturn.items.length,
-      qtyReturned: supplierReturn.items.reduce((sum, item) => sum + item.qty, 0)
+      qtyReturned: supplierReturn.items.reduce((sum, item) => sum + Number(item.qty), 0)
     }
   });
 

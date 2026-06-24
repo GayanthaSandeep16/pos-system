@@ -75,7 +75,9 @@ export default async function PurchasesPage() {
         suppliers={suppliers}
         products={products.map((product) => ({
           ...product,
-          cost: product.cost.toString()
+          cost: product.cost.toString(),
+          stockQty: Number(product.stockQty),
+          uomConversions: product.uomConversions.map((c) => ({ ...c, ratioToBase: Number(c.ratioToBase) }))
         }))}
         units={units}
         purchases={purchases.map((purchase) => serializePurchase(purchase) as unknown as PurchaseView)}

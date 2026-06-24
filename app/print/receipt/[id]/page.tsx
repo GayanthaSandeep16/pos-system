@@ -111,7 +111,7 @@ export default async function PrintReceiptPage({
           items: sale.items.map((item) => ({
             id: item.id,
             productName: item.productName,
-            qty: item.qty,
+            qty: Number(item.qty),
             unitPrice: item.unitPrice.toString(),
             lineTotal: item.lineTotal.toString()
           }))

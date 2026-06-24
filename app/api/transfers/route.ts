@@ -102,9 +102,9 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'One or more destination products were not found.' }, { status: 404 });
       }
 
-      if (item.qty > sourceProduct.stockQty) {
+      if (item.qty > Number(sourceProduct.stockQty)) {
         return NextResponse.json(
-          { error: `${sourceProduct.name} only has ${sourceProduct.stockQty} unit(s) available.` },
+          { error: `${sourceProduct.name} only has ${Number(sourceProduct.stockQty)} unit(s) available.` },
           { status: 400 }
         );
       }

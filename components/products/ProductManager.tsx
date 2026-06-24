@@ -15,8 +15,33 @@ import {
 } from '@/lib/product-merchandising';
 import { summarizeConversions } from '@/lib/uom';
 
+type DimensionType = 'COUNT' | 'WEIGHT' | 'VOLUME' | 'LENGTH' | 'AREA';
+
+const DIMENSION_LABELS: Record<DimensionType, string> = {
+  COUNT: 'Count (pcs, box, roll…)',
+  WEIGHT: 'Weight (kg, gram…)',
+  VOLUME: 'Volume (liter, ml…)',
+  LENGTH: 'Length (meter, mm, inch…)',
+  AREA: 'Area (sqm, sqft…)'
+};
+
+const HARDWARE_ATTRIBUTE_PRESETS = [
+  'diameter',
+  'material',
+  'grade',
+  'gauge',
+  'pressure_rating',
+  'thread_type'
+];
+
 type Category = { id: string; name: string; parentId: string | null };
-type UnitOfMeasure = { id: string; code: string; name: string; isBase: boolean };
+type UnitOfMeasure = {
+  id: string;
+  code: string;
+  name: string;
+  isBase: boolean;
+  dimensionType: string;
+};
 type Variant = {
   id: string;
   color: string | null;
@@ -37,6 +62,11 @@ type ProductImage = {
   altText: string | null;
   sortOrder: number;
   createdAt: string;
+};
+type ProductAttribute = {
+  id: string;
+  key: string;
+  value: string;
 };
 type HistoryUser = { id: string; name: string | null; email: string };
 type PriceHistory = {
@@ -69,10 +99,13 @@ type Product = {
   price: string;
   stockQty: number;
   reorderPoint: number;
+  location: string | null;
+  rackNumber: string | null;
   trackBatches: boolean;
   trackExpiry: boolean;
   isActive: boolean;
   baseUnitOfMeasure?: UnitOfMeasure | null;
+  attributes: ProductAttribute[];
   uomConversions: Array<{
     id: string;
     unitOfMeasureId: string;
@@ -107,12 +140,99 @@ type ImageDraft = {
   altText: string;
   sortOrder: string;
 };
+type AttributeDraft = {
+  key: string;
+  value: string;
+};
 
 const selectClassName =
   'h-11 w-full rounded-2xl border border-stone-200 bg-white/88 px-4 text-sm text-stone-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] outline-none transition hover:border-stone-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10';
 
 function FieldLabel({ children }: { children: ReactNode }) {
   return <label className="mb-2 block text-sm font-semibold text-stone-700">{children}</label>;
+}
+
+function SectionHeader({
+  label,
+  title,
+  action
+}: {
+  label: string;
+  title: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">{label}</div>
+        <div className="mt-1 text-lg font-black text-stone-900">{title}</div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function CollapsibleSection({
+  label,
+  title,
+  badge,
+  expanded,
+  onToggle,
+  children,
+  action
+}: {
+  label: string;
+  title: string;
+  badge?: string;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="rounded-[26px] border border-stone-200 bg-white/70">
+      <div className="flex w-full items-center gap-3 px-4 py-4 sm:px-5">
+        <button
+          type="button"
+          className="flex flex-1 items-center gap-3 text-left min-w-0"
+          onClick={onToggle}
+        >
+          <div className="min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">{label}</div>
+            <div className="mt-0.5 text-base font-black text-stone-900">{title}</div>
+          </div>
+          {badge ? (
+            <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">{badge}</span>
+          ) : null}
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {action && expanded ? action : null}
+          <button
+            type="button"
+            onClick={onToggle}
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-600 transition"
+            aria-label={expanded ? 'Collapse section' : 'Expand section'}
+          >
+            <svg
+              className={`h-5 w-5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      {expanded ? (
+        <div className="border-t border-stone-100 px-4 pb-4 pt-4 sm:px-5">
+          {action && !expanded ? null : null}
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function emptyVariant(): VariantDraft {
@@ -135,6 +255,10 @@ function emptyImage(sortOrder = 0): ImageDraft {
     altText: '',
     sortOrder: String(sortOrder)
   };
+}
+
+function emptyAttribute(): AttributeDraft {
+  return { key: '', value: '' };
 }
 
 function toVariantLabel(variant: VariantDraft | Variant) {
@@ -162,6 +286,11 @@ async function uploadProductImage(file: File) {
   }
 
   return payload.imageUrl as string;
+}
+
+function inferDimensionType(baseUnitId: string, units: UnitOfMeasure[]): DimensionType {
+  const unit = units.find((u) => u.id === baseUnitId);
+  return (unit?.dimensionType as DimensionType) ?? 'COUNT';
 }
 
 export default function ProductManager({
@@ -193,9 +322,13 @@ export default function ProductManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [labelSize, setLabelSize] = useState<BarcodeLabelSize>('medium');
   const uploadInputRef = useRef<HTMLInputElement>(null);
+
+  const defaultBaseUnitId = units.find((unit) => unit.code === 'PIECE')?.id ?? units[0]?.id ?? '';
+
   const [form, setForm] = useState({
     categoryId: '',
-    baseUnitOfMeasureId: units.find((unit) => unit.code === 'PIECE')?.id ?? units[0]?.id ?? '',
+    baseUnitOfMeasureId: defaultBaseUnitId,
+    dimensionType: 'COUNT' as DimensionType,
     sku: '',
     barcode: '',
     name: '',
@@ -204,14 +337,25 @@ export default function ProductManager({
     price: '0.00',
     stockQty: '0',
     reorderPoint: '5',
+    location: '',
+    rackNumber: '',
     trackBatches: inventoryDefaults.batchTrackingEnabled,
     trackExpiry: inventoryDefaults.expiryTrackingEnabled,
     changeNote: '',
+    attributes: [] as AttributeDraft[],
     uomConversions: [] as Array<{ unitOfMeasureId: string; ratioToBase: string }>,
     variants: [] as VariantDraft[],
     images: [] as ImageDraft[],
     isActive: true
   });
+
+  const [expanded, setExpanded] = useState({
+    attributes: false,
+    variants: false,
+    images: false,
+    batchExpiry: false
+  });
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -224,9 +368,19 @@ export default function ProductManager({
       const variantSearch = product.variants
         .map((variant) => [variant.sku ?? '', variant.barcode ?? '', toVariantLabel(variant)].join(' '))
         .join(' ');
+      const attrSearch = product.attributes.map((a) => `${a.key} ${a.value}`).join(' ');
       const matchesTerm =
         !term ||
-        [product.name, product.sku ?? '', product.barcode ?? '', product.category?.name ?? '', variantSearch]
+        [
+          product.name,
+          product.sku ?? '',
+          product.barcode ?? '',
+          product.category?.name ?? '',
+          product.location ?? '',
+          product.rackNumber ?? '',
+          variantSearch,
+          attrSearch
+        ]
           .join(' ')
           .toLowerCase()
           .includes(term);
@@ -244,11 +398,19 @@ export default function ProductManager({
   const selectedBaseUnit = units.find((unit) => unit.id === form.baseUnitOfMeasureId) ?? null;
   const currentMargin = getMarginSummary(Number(form.price || 0), Number(form.cost || 0));
 
+  const filteredUnits = units.filter((unit) => unit.dimensionType === form.dimensionType);
+  const conversionUnits = filteredUnits.filter((unit) => unit.id !== form.baseUnitOfMeasureId);
+
+  function toggleSection(key: keyof typeof expanded) {
+    setExpanded((current) => ({ ...current, [key]: !current[key] }));
+  }
+
   function resetForm() {
     setEditingId(null);
     setForm({
       categoryId: '',
-      baseUnitOfMeasureId: units.find((unit) => unit.code === 'PIECE')?.id ?? units[0]?.id ?? '',
+      baseUnitOfMeasureId: defaultBaseUnitId,
+      dimensionType: inferDimensionType(defaultBaseUnitId, units),
       sku: '',
       barcode: '',
       name: '',
@@ -257,14 +419,18 @@ export default function ProductManager({
       price: '0.00',
       stockQty: '0',
       reorderPoint: '5',
+      location: '',
+      rackNumber: '',
       trackBatches: inventoryDefaults.batchTrackingEnabled,
       trackExpiry: inventoryDefaults.expiryTrackingEnabled,
       changeNote: '',
+      attributes: [],
       uomConversions: [],
       variants: [],
       images: [],
       isActive: true
     });
+    setExpanded({ attributes: false, variants: false, images: false, batchExpiry: false });
     if (uploadInputRef.current) {
       uploadInputRef.current.value = '';
     }
@@ -274,9 +440,14 @@ export default function ProductManager({
     setEditingId(product.id);
     setError('');
     setSuccess('');
+    const dimType = inferDimensionType(
+      product.baseUnitOfMeasureId ?? defaultBaseUnitId,
+      units
+    );
     setForm({
       categoryId: product.categoryId ?? '',
-      baseUnitOfMeasureId: product.baseUnitOfMeasureId ?? units.find((unit) => unit.code === 'PIECE')?.id ?? '',
+      baseUnitOfMeasureId: product.baseUnitOfMeasureId ?? defaultBaseUnitId,
+      dimensionType: dimType,
       sku: product.sku ?? '',
       barcode: product.barcode ?? '',
       name: product.name,
@@ -285,9 +456,12 @@ export default function ProductManager({
       price: product.price,
       stockQty: String(product.stockQty),
       reorderPoint: String(product.reorderPoint),
+      location: product.location ?? '',
+      rackNumber: product.rackNumber ?? '',
       trackBatches: product.trackBatches,
       trackExpiry: product.trackExpiry,
       changeNote: '',
+      attributes: product.attributes.map((a) => ({ key: a.key, value: a.value })),
       uomConversions: product.uomConversions.map((conversion) => ({
         unitOfMeasureId: conversion.unitOfMeasureId,
         ratioToBase: String(conversion.ratioToBase)
@@ -310,6 +484,13 @@ export default function ProductManager({
       })),
       isActive: product.isActive
     });
+    setExpanded({
+      attributes: product.attributes.length > 0,
+      variants: product.variants.length > 0,
+      images: product.images.length > 0,
+      batchExpiry: product.trackBatches || product.trackExpiry
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function addUploadedImages(files: FileList | null) {
@@ -342,8 +523,8 @@ export default function ProductManager({
           }))
         ]
       }));
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Unable to upload one or more images.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload one or more images.');
     } finally {
       setUploadingImages(false);
       if (uploadInputRef.current) {
@@ -394,6 +575,13 @@ export default function ProductManager({
       }
     }
 
+    for (const attr of form.attributes) {
+      if (!attr.key.trim() || !attr.value.trim()) {
+        setError('Complete or remove any blank attribute rows.');
+        return;
+      }
+    }
+
     for (const variant of form.variants) {
       if (![variant.color, variant.size, variant.flavor, variant.model, variant.sku, variant.barcode].some(Boolean)) {
         setError('Each variant needs at least one descriptor, SKU, or barcode.');
@@ -421,15 +609,21 @@ export default function ProductManager({
     setLoading(true);
 
     const payload = {
-      ...form,
       categoryId: form.categoryId || null,
+      baseUnitOfMeasureId: form.baseUnitOfMeasureId,
       sku: form.sku || null,
       barcode: form.barcode || null,
+      name: form.name,
       description: form.description || null,
-      changeNote: form.changeNote || null,
       cost: Number(form.cost),
       price: Number(form.price),
       reorderPoint: Number(form.reorderPoint),
+      location: form.location || null,
+      rackNumber: form.rackNumber || null,
+      trackBatches: form.trackBatches,
+      trackExpiry: form.trackExpiry,
+      changeNote: form.changeNote || null,
+      attributes: form.attributes.map((a) => ({ key: a.key.trim(), value: a.value.trim() })),
       uomConversions: form.uomConversions.map((conversion) => ({
         unitOfMeasureId: conversion.unitOfMeasureId,
         ratioToBase: Number(conversion.ratioToBase)
@@ -450,6 +644,7 @@ export default function ProductManager({
         altText: image.altText || null,
         sortOrder: Number(image.sortOrder || index)
       })),
+      isActive: form.isActive,
       ...(editingId ? {} : { stockQty: Number(form.stockQty) })
     };
 
@@ -472,6 +667,7 @@ export default function ProductManager({
       cost: String(data.product.cost),
       price: String(data.product.price),
       baseUnitOfMeasure: data.product.baseUnitOfMeasure,
+      attributes: data.product.attributes ?? [],
       uomConversions: data.product.uomConversions ?? [],
       variants: data.product.variants ?? [],
       images: data.product.images ?? [],
@@ -552,13 +748,27 @@ export default function ProductManager({
           </div>
         </div>
 
-        <form onSubmit={saveProduct} className="space-y-6">
+        <form onSubmit={saveProduct} className="space-y-4">
+
+          {/* 1. Core details */}
           <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Core details</div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <div>
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">1 — Core details</div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="md:col-span-2 xl:col-span-1">
                 <FieldLabel>Product name</FieldLabel>
                 <Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required />
+              </div>
+              <div>
+                <FieldLabel>SKU</FieldLabel>
+                <Input
+                  value={form.sku}
+                  onChange={(event) => setForm((current) => ({ ...current, sku: event.target.value }))}
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <FieldLabel>Barcode</FieldLabel>
+                <Input value={form.barcode} onChange={(event) => setForm((current) => ({ ...current, barcode: event.target.value }))} />
               </div>
               <div>
                 <FieldLabel>Category</FieldLabel>
@@ -568,6 +778,39 @@ export default function ProductManager({
                     <option key={category.id} value={category.id}>
                       {category.name}
                     </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-2 xl:col-span-2">
+                <FieldLabel>Description</FieldLabel>
+                <Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Units & Conversions */}
+          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">2 — Units &amp; conversions</div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <FieldLabel>Dimension type</FieldLabel>
+                <select
+                  className={selectClassName}
+                  value={form.dimensionType}
+                  onChange={(event) => {
+                    const dim = event.target.value as DimensionType;
+                    const firstUnit = units.find((u) => u.dimensionType === dim && u.isBase);
+                    const baseId = firstUnit?.id ?? units.find((u) => u.dimensionType === dim)?.id ?? form.baseUnitOfMeasureId;
+                    setForm((current) => ({
+                      ...current,
+                      dimensionType: dim,
+                      baseUnitOfMeasureId: baseId,
+                      uomConversions: []
+                    }));
+                  }}
+                >
+                  {(Object.keys(DIMENSION_LABELS) as DimensionType[]).map((dim) => (
+                    <option key={dim} value={dim}>{DIMENSION_LABELS[dim]}</option>
                   ))}
                 </select>
               </div>
@@ -584,106 +827,23 @@ export default function ProductManager({
                     }))
                   }
                 >
-                  {units.map((unit) => (
+                  {filteredUnits.map((unit) => (
                     <option key={unit.id} value={unit.id}>
                       {unit.name}
                     </option>
                   ))}
+                  {filteredUnits.length === 0 ? (
+                    <option value={form.baseUnitOfMeasureId}>{selectedBaseUnit?.name ?? 'No units'}</option>
+                  ) : null}
                 </select>
               </div>
-              <div>
-                <FieldLabel>SKU</FieldLabel>
-                <Input value={form.sku} onChange={(event) => setForm((current) => ({ ...current, sku: event.target.value }))} />
-              </div>
-              <div>
-                <FieldLabel>Barcode</FieldLabel>
-                <Input value={form.barcode} onChange={(event) => setForm((current) => ({ ...current, barcode: event.target.value }))} />
-              </div>
-              {canViewPurchaseCosts ? (
-                <div>
-                  <FieldLabel>Cost price</FieldLabel>
-                  <Input type="number" step="0.01" value={form.cost} onChange={(event) => setForm((current) => ({ ...current, cost: event.target.value }))} />
-                </div>
-              ) : null}
-              <div>
-                <FieldLabel>Selling price</FieldLabel>
-                <Input type="number" step="0.01" value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} />
-              </div>
-              <div>
-                <FieldLabel>{editingId ? 'Current stock' : 'Opening stock quantity'}</FieldLabel>
-                <Input type="number" value={form.stockQty} onChange={(event) => setForm((current) => ({ ...current, stockQty: event.target.value }))} disabled={Boolean(editingId)} />
-              </div>
-              <div>
-                <FieldLabel>Low-stock reorder level</FieldLabel>
-                <Input type="number" value={form.reorderPoint} onChange={(event) => setForm((current) => ({ ...current, reorderPoint: event.target.value }))} />
-              </div>
-              <div className="md:col-span-2 xl:col-span-3">
-                <FieldLabel>Description</FieldLabel>
-                <Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
-              </div>
-              <div>
-                <FieldLabel>Change note</FieldLabel>
-                <Input value={form.changeNote} onChange={(event) => setForm((current) => ({ ...current, changeNote: event.target.value }))} placeholder="Optional reason for pricing or cost updates" />
-              </div>
             </div>
 
-            <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_0.9fr]">
-              <div className={`rounded-[20px] border px-4 py-3 text-sm ${currentMargin.tone === 'red' ? 'border-red-200 bg-red-50 text-red-700' : currentMargin.tone === 'amber' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
-                Margin check: {currentMargin.message} Current margin {currentMargin.percentage.toFixed(1)}%.
-              </div>
-              <div className="rounded-[20px] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
-                Base unit: <span className="font-semibold text-stone-900">{selectedBaseUnit?.name ?? 'Not selected'}</span>
-                {' / '}
-                Shop alerts within {inventoryDefaults.expiryAlertDays} day(s)
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Operations</div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={form.trackBatches}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      trackBatches: event.target.checked,
-                      trackExpiry: event.target.checked ? current.trackExpiry : false
-                    }))
-                  }
-                />
-                Track lot / batch records
-              </label>
-              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={form.trackExpiry}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      trackExpiry: event.target.checked,
-                      trackBatches: event.target.checked ? true : current.trackBatches
-                    }))
-                  }
-                />
-                Track expiry dates
-              </label>
-            </div>
-
-            <div className="mt-4 rounded-[20px] border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-              {inventoryDefaults.batchTrackingEnabled ? 'Batch tracking is enabled by default for this shop.' : 'Batch tracking is optional in this shop.'}
-              {' '}
-              {inventoryDefaults.expiryTrackingEnabled ? 'Expiry tracking is enabled by default.' : 'Expiry tracking is optional.'}
-            </div>
-
-            <div className="mt-4 rounded-[20px] border border-stone-200 bg-white p-4">
-              <div className="mb-3 text-sm font-semibold text-stone-900">Pack conversions</div>
-              <div className="space-y-3">
-                {units
-                  .filter((unit) => unit.id !== form.baseUnitOfMeasureId)
-                  .map((unit) => {
+            {conversionUnits.length > 0 ? (
+              <div className="mt-4 rounded-[20px] border border-stone-200 bg-white p-4">
+                <div className="mb-3 text-sm font-semibold text-stone-900">Pack conversions</div>
+                <div className="space-y-3">
+                  {conversionUnits.map((unit) => {
                     const conversion = form.uomConversions.find((entry) => entry.unitOfMeasureId === unit.id);
 
                     return (
@@ -691,13 +851,15 @@ export default function ProductManager({
                         <div className="text-sm text-stone-600">
                           1 <span className="font-semibold text-stone-900">{unit.name.toLowerCase()}</span>
                           {' = '}
-                          <span className="font-semibold text-stone-900">{conversion?.ratioToBase || '...'}</span>
+                          <span className="font-semibold text-stone-900">{conversion?.ratioToBase || '…'}</span>
                           {' '}
                           {selectedBaseUnit?.name.toLowerCase() ?? 'base unit'}{conversion?.ratioToBase === '1' ? '' : 's'}
                         </div>
                         <Input
                           type="number"
-                          min="1"
+                          min="0.000001"
+                          step="any"
+                          placeholder="ratio"
                           value={conversion?.ratioToBase ?? ''}
                           onChange={(event) =>
                             setForm((current) => {
@@ -718,21 +880,224 @@ export default function ProductManager({
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="mt-3 rounded-[20px] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
+              Base unit: <span className="font-semibold text-stone-900">{selectedBaseUnit?.name ?? 'Not selected'}</span>
+              {form.uomConversions.length > 0 ? (
+                <span className="ml-2 text-stone-400">
+                  · {summarizeConversions(
+                    form.uomConversions.map((c) => ({
+                      unitName: units.find((u) => u.id === c.unitOfMeasureId)?.name ?? '',
+                      ratioToBase: Number(c.ratioToBase)
+                    })),
+                    selectedBaseUnit?.name
+                  )}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* 3. Inventory */}
+          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">3 — Inventory</div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div>
+                <FieldLabel>{editingId ? 'Current stock' : 'Opening stock'}</FieldLabel>
+                <Input
+                  type="number"
+                  step="0.001"
+                  value={form.stockQty}
+                  onChange={(event) => setForm((current) => ({ ...current, stockQty: event.target.value }))}
+                  disabled={Boolean(editingId)}
+                />
+              </div>
+              <div>
+                <FieldLabel>Low-stock reorder level</FieldLabel>
+                <Input
+                  type="number"
+                  step="0.001"
+                  value={form.reorderPoint}
+                  onChange={(event) => setForm((current) => ({ ...current, reorderPoint: event.target.value }))}
+                />
+              </div>
+              <div>
+                <FieldLabel>Aisle / location</FieldLabel>
+                <Input
+                  value={form.location}
+                  onChange={(event) => setForm((current) => ({ ...current, location: event.target.value }))}
+                  placeholder="e.g. Aisle 3"
+                />
+              </div>
+              <div>
+                <FieldLabel>Rack / shelf</FieldLabel>
+                <Input
+                  value={form.rackNumber}
+                  onChange={(event) => setForm((current) => ({ ...current, rackNumber: event.target.value }))}
+                  placeholder="e.g. Rack B / Shelf 2"
+                />
               </div>
             </div>
           </div>
 
-          <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
+          {/* 4. Pricing */}
+          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">4 — Pricing</div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {canViewPurchaseCosts ? (
+                <div>
+                  <FieldLabel>Cost price</FieldLabel>
+                  <Input type="number" step="0.01" value={form.cost} onChange={(event) => setForm((current) => ({ ...current, cost: event.target.value }))} />
+                </div>
+              ) : null}
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Variants</div>
-                <div className="mt-1 text-lg font-black text-stone-900">Structured variant options</div>
+                <FieldLabel>Selling price</FieldLabel>
+                <Input type="number" step="0.01" value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} />
               </div>
-              <Button type="button" variant="secondary" onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, emptyVariant()] }))}>
+              <div>
+                <FieldLabel>Change note</FieldLabel>
+                <Input value={form.changeNote} onChange={(event) => setForm((current) => ({ ...current, changeNote: event.target.value }))} placeholder="Optional reason for price / cost update" />
+              </div>
+            </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              <div className={`rounded-[20px] border px-4 py-3 text-sm ${currentMargin.tone === 'red' ? 'border-red-200 bg-red-50 text-red-700' : currentMargin.tone === 'amber' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
+                Margin check: {currentMargin.message} Current margin {currentMargin.percentage.toFixed(1)}%.
+              </div>
+              <div className="rounded-[20px] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
+                Expiry alerts: within <span className="font-semibold text-stone-900">{inventoryDefaults.expiryAlertDays} day(s)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Attributes (collapsed) */}
+          <CollapsibleSection
+            label="5 — Attributes"
+            title="Product attributes"
+            badge={form.attributes.length ? `${form.attributes.length}` : undefined}
+            expanded={expanded.attributes}
+            onToggle={() => toggleSection('attributes')}
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={(e) => { e.stopPropagation(); setForm((current) => ({ ...current, attributes: [...current.attributes, emptyAttribute()] })); }}
+              >
+                Add attribute
+              </Button>
+            }
+          >
+            <div className="space-y-3">
+              {form.attributes.length === 0 ? (
+                <div className="rounded-[20px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
+                  No attributes yet. Add key-value pairs like <span className="font-mono">diameter = ½in</span> or <span className="font-mono">material = PVC</span>.
+                </div>
+              ) : form.attributes.map((attr, index) => (
+                <div key={`attr-${index}`} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+                  <div>
+                    <Input
+                      placeholder="Key (e.g. diameter)"
+                      value={attr.key}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          attributes: current.attributes.map((a, i) => i === index ? { ...a, key: event.target.value } : a)
+                        }))
+                      }
+                      list="attr-presets"
+                    />
+                  </div>
+                  <div>
+                    <Input
+                      placeholder="Value (e.g. ½in)"
+                      value={attr.value}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          attributes: current.attributes.map((a, i) => i === index ? { ...a, value: event.target.value } : a)
+                        }))
+                      }
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        attributes: current.attributes.filter((_, i) => i !== index)
+                      }))
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <datalist id="attr-presets">
+              {HARDWARE_ATTRIBUTE_PRESETS.map((preset) => (
+                <option key={preset} value={preset} />
+              ))}
+            </datalist>
+            {form.attributes.length === 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <div className="text-xs text-stone-400 self-center">Common presets:</div>
+                {HARDWARE_ATTRIBUTE_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 hover:border-emerald-400 hover:text-emerald-700 transition"
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        attributes: [...current.attributes, { key: preset, value: '' }]
+                      }))
+                    }
+                  >
+                    + {preset}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <div className="text-xs text-stone-400 self-center">Add preset:</div>
+                {HARDWARE_ATTRIBUTE_PRESETS.filter((p) => !form.attributes.some((a) => a.key === p)).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 hover:border-emerald-400 hover:text-emerald-700 transition"
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        attributes: [...current.attributes, { key: preset, value: '' }]
+                      }))
+                    }
+                  >
+                    + {preset}
+                  </button>
+                ))}
+              </div>
+            )}
+          </CollapsibleSection>
+
+          {/* 6. Variants (collapsed) */}
+          <CollapsibleSection
+            label="6 — Variants"
+            title="Structured variant options"
+            badge={form.variants.length ? `${form.variants.length} variant(s)` : undefined}
+            expanded={expanded.variants}
+            onToggle={() => toggleSection('variants')}
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={(e) => { e.stopPropagation(); setForm((current) => ({ ...current, variants: [...current.variants, emptyVariant()] })); }}
+              >
                 Add variant
               </Button>
-            </div>
-
+            }
+          >
             <div className="space-y-4">
               {form.variants.length ? form.variants.map((variant, index) => (
                 <div key={`variant-${index}`} className="rounded-[22px] border border-stone-200 bg-stone-50/80 p-4">
@@ -768,112 +1133,159 @@ export default function ProductManager({
                 </div>
               )}
             </div>
-          </div>
+          </CollapsibleSection>
 
-          <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
-            <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Images</div>
-                  <div className="mt-1 text-lg font-black text-stone-900">Product media</div>
-                </div>
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => void addUploadedImages(event.target.files)}
-                />
-                <div className="flex gap-2">
-                  <Button type="button" variant="secondary" onClick={() => uploadInputRef.current?.click()} disabled={uploadingImages || form.images.length >= 6}>
-                    {uploadingImages ? 'Uploading…' : 'Upload image'}
-                  </Button>
-                  <Button type="button" variant="secondary" onClick={() => setForm((current) => ({ ...current, images: [...current.images, emptyImage(current.images.length)] }))}>
-                    Add URL
-                  </Button>
-                </div>
-              </div>
+          {/* 7. Images (collapsed) */}
+          <CollapsibleSection
+            label="7 — Images"
+            title="Product media"
+            badge={form.images.length ? `${form.images.length} image(s)` : undefined}
+            expanded={expanded.images}
+            onToggle={() => toggleSection('images')}
+          >
+            <div className="mb-4 flex gap-2">
+              <input
+                ref={uploadInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(event) => void addUploadedImages(event.target.files)}
+              />
+              <Button type="button" variant="secondary" onClick={() => uploadInputRef.current?.click()} disabled={uploadingImages || form.images.length >= 6}>
+                {uploadingImages ? 'Uploading…' : 'Upload image'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setForm((current) => ({ ...current, images: [...current.images, emptyImage(current.images.length)] }))}>
+                Add URL
+              </Button>
+            </div>
 
-              <div className="space-y-3">
-                {form.images.length ? form.images.map((image, index) => (
-                  <div key={`image-${index}`} className="rounded-[22px] border border-stone-200 bg-stone-50/80 p-4">
-                    <div className="grid gap-3 md:grid-cols-[120px_1fr]">
-                      <div className="overflow-hidden rounded-[18px] border border-stone-200 bg-white">
-                        {image.imageUrl ? (
-                          <img src={image.imageUrl} alt={image.altText || form.name || 'Product image'} className="h-28 w-full object-cover" />
-                        ) : (
-                          <div className="flex h-28 items-center justify-center text-xs text-stone-400">No image</div>
-                        )}
-                      </div>
-                      <div className="space-y-3">
-                        <Input placeholder="Image URL or uploaded file path" value={image.imageUrl} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, imageUrl: event.target.value } : entry) }))} />
-                        <div className="grid gap-3 md:grid-cols-[1fr_120px_auto]">
-                          <Input placeholder="Alt text" value={image.altText} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, altText: event.target.value } : entry) }))} />
-                          <Input type="number" placeholder="Sort" value={image.sortOrder} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, sortOrder: event.target.value } : entry) }))} />
-                          <Button type="button" variant="ghost" onClick={() => setForm((current) => ({ ...current, images: current.images.filter((_, entryIndex) => entryIndex !== index) }))}>
-                            Remove
-                          </Button>
-                        </div>
+            <div className="space-y-3">
+              {form.images.length ? form.images.map((image, index) => (
+                <div key={`image-${index}`} className="rounded-[22px] border border-stone-200 bg-stone-50/80 p-4">
+                  <div className="grid gap-3 md:grid-cols-[120px_1fr]">
+                    <div className="overflow-hidden rounded-[18px] border border-stone-200 bg-white">
+                      {image.imageUrl ? (
+                        <img src={image.imageUrl} alt={image.altText || form.name || 'Product image'} className="h-28 w-full object-cover" />
+                      ) : (
+                        <div className="flex h-28 items-center justify-center text-xs text-stone-400">No image</div>
+                      )}
+                    </div>
+                    <div className="space-y-3">
+                      <Input placeholder="Image URL or uploaded file path" value={image.imageUrl} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, imageUrl: event.target.value } : entry) }))} />
+                      <div className="grid gap-3 md:grid-cols-[1fr_120px_auto]">
+                        <Input placeholder="Alt text" value={image.altText} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, altText: event.target.value } : entry) }))} />
+                        <Input type="number" placeholder="Sort" value={image.sortOrder} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, sortOrder: event.target.value } : entry) }))} />
+                        <Button type="button" variant="ghost" onClick={() => setForm((current) => ({ ...current, images: current.images.filter((_, entryIndex) => entryIndex !== index) }))}>
+                          Remove
+                        </Button>
                       </div>
                     </div>
                   </div>
-                )) : (
-                  <div className="rounded-[22px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
-                    No images yet. Upload an image or use a hosted image URL.
-                  </div>
-                )}
+                </div>
+              )) : (
+                <div className="rounded-[22px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
+                  No images yet. Upload an image or use a hosted image URL.
+                </div>
+              )}
+            </div>
+          </CollapsibleSection>
+
+          {/* 8. Batch / Expiry (collapsed) */}
+          <CollapsibleSection
+            label="8 — Batch / Expiry"
+            title="Lot and expiry tracking"
+            badge={(form.trackBatches || form.trackExpiry) ? 'enabled' : undefined}
+            expanded={expanded.batchExpiry}
+            onToggle={() => toggleSection('batchExpiry')}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={form.trackBatches}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      trackBatches: event.target.checked,
+                      trackExpiry: event.target.checked ? current.trackExpiry : false
+                    }))
+                  }
+                />
+                Track lot / batch records
+              </label>
+              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={form.trackExpiry}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      trackExpiry: event.target.checked,
+                      trackBatches: event.target.checked ? true : current.trackBatches
+                    }))
+                  }
+                />
+                Track expiry dates
+              </label>
+            </div>
+            <div className="mt-4 rounded-[20px] border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
+              {inventoryDefaults.batchTrackingEnabled ? 'Batch tracking is enabled by default for this shop.' : 'Batch tracking is optional in this shop.'}
+              {' '}
+              {inventoryDefaults.expiryTrackingEnabled ? 'Expiry tracking is enabled by default.' : 'Expiry tracking is optional.'}
+              {' '}Shop alerts within {inventoryDefaults.expiryAlertDays} day(s) of expiry.
+            </div>
+          </CollapsibleSection>
+
+          {/* Barcode labels */}
+          <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Barcode labels</div>
+                <div className="mt-1 text-lg font-black text-stone-900">Preview and print</div>
               </div>
+              <select className={selectClassName} value={labelSize} onChange={(event) => setLabelSize(event.target.value as BarcodeLabelSize)}>
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+                <option value="large">Large</option>
+              </select>
             </div>
 
-            <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Barcode labels</div>
-                  <div className="mt-1 text-lg font-black text-stone-900">Preview and print</div>
-                </div>
-                <select className={selectClassName} value={labelSize} onChange={(event) => setLabelSize(event.target.value as BarcodeLabelSize)}>
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
-                </select>
-              </div>
-
-              <div className="mt-4 space-y-4">
-                <BarcodeLabelPreview code={form.barcode || form.sku} productName={form.name || 'Product'} sku={form.sku || null} size={labelSize} />
-                {form.variants.filter((variant) => variant.barcode || variant.sku).slice(0, 2).map((variant, index) => (
-                  <BarcodeLabelPreview
-                    key={`barcode-preview-${index}`}
-                    code={variant.barcode || variant.sku}
-                    productName={form.name || 'Product'}
-                    variantLabel={toVariantLabel(variant)}
-                    sku={variant.sku || null}
-                    size={labelSize}
-                  />
-                ))}
-              </div>
-
-              {editingId ? (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={`/print/barcode-labels?productId=${editingId}&size=${labelSize}`} target="_blank">
-                    <Button type="button">Print product labels</Button>
-                  </Link>
-                  {products
-                    .find((product) => product.id === editingId)
-                    ?.variants.filter((variant) => variant.barcode || variant.sku)
-                    .slice(0, 2)
-                    .map((variant) => (
-                      <Link key={variant.id} href={`/print/barcode-labels?productId=${editingId}&variantId=${variant.id}&size=${labelSize}`} target="_blank">
-                        <Button type="button" variant="secondary">
-                          Print {toVariantLabel(variant) || 'variant'}
-                        </Button>
-                      </Link>
-                    ))}
-                </div>
-              ) : null}
+            <div className="mt-4 space-y-4">
+              <BarcodeLabelPreview code={form.barcode || form.sku} productName={form.name || 'Product'} sku={form.sku || null} size={labelSize} />
+              {form.variants.filter((variant) => variant.barcode || variant.sku).slice(0, 2).map((variant, index) => (
+                <BarcodeLabelPreview
+                  key={`barcode-preview-${index}`}
+                  code={variant.barcode || variant.sku}
+                  productName={form.name || 'Product'}
+                  variantLabel={toVariantLabel(variant)}
+                  sku={variant.sku || null}
+                  size={labelSize}
+                />
+              ))}
             </div>
+
+            {editingId ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href={`/print/barcode-labels?productId=${editingId}&size=${labelSize}`} target="_blank">
+                  <Button type="button">Print product labels</Button>
+                </Link>
+                {products
+                  .find((product) => product.id === editingId)
+                  ?.variants.filter((variant) => variant.barcode || variant.sku)
+                  .slice(0, 2)
+                  .map((variant) => (
+                    <Link key={variant.id} href={`/print/barcode-labels?productId=${editingId}&variantId=${variant.id}&size=${labelSize}`} target="_blank">
+                      <Button type="button" variant="secondary">
+                        Print {toVariantLabel(variant) || 'variant'}
+                      </Button>
+                    </Link>
+                  ))}
+              </div>
+            ) : null}
           </div>
 
+          {/* Price / Cost history (edit only) */}
           {editingId ? (
             <div className="grid gap-6 xl:grid-cols-2">
               {canViewPurchaseCosts ? (
@@ -963,7 +1375,7 @@ export default function ProductManager({
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row">
-            <Input placeholder="Search products or variants..." value={query} onChange={(event) => setQuery(event.target.value)} className="md:w-72" />
+            <Input placeholder="Search products, SKU, location, attributes…" value={query} onChange={(event) => setQuery(event.target.value)} className="md:w-72" />
             <select className={`${selectClassName} md:w-56`} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               <option value="">All categories</option>
               {categories.map((category) => (
@@ -983,6 +1395,7 @@ export default function ProductManager({
                   <th className="px-4 py-3.5">Product</th>
                   <th className="px-4 py-3.5">Category</th>
                   <th className="px-4 py-3.5">Commercial data</th>
+                  <th className="px-4 py-3.5">Location</th>
                   <th className="px-4 py-3.5">Variants</th>
                   <th className="px-4 py-3.5">Pricing</th>
                   <th className="px-4 py-3.5">Stock</th>
@@ -1000,21 +1413,26 @@ export default function ProductManager({
                     <tr key={product.id} className="border-t border-stone-200 bg-white transition hover:bg-stone-50/70">
                       <td className="px-4 py-4">
                         <div className="flex gap-3">
-                          <div className="h-14 w-14 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50">
+                          <div className="h-14 w-14 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50 shrink-0">
                             {product.images[0] ? (
                               <img src={product.images[0].imageUrl} alt={product.images[0].altText ?? product.name} className="h-full w-full object-cover" />
                             ) : null}
                           </div>
                           <div>
                             <div className="font-semibold text-stone-900">{product.name}</div>
-                            <div className="mt-1 text-xs text-stone-500">{product.description ?? 'No description'}</div>
+                            <div className="mt-1 font-mono text-[11px] text-stone-400">{product.sku ?? 'No SKU'}</div>
+                            {product.attributes.length > 0 ? (
+                              <div className="mt-1 text-[11px] text-stone-400">
+                                {product.attributes.slice(0, 2).map((a) => `${a.key}: ${a.value}`).join(' · ')}
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-4">{product.category?.name ?? 'Uncategorized'}</td>
                       <td className="px-4 py-4 text-stone-600">
-                        <div>{product.sku || 'N/A'} / {product.barcode || 'N/A'}</div>
-                        <div className="mt-2 text-xs text-stone-500">
+                        <div className="font-mono text-xs">{product.sku || 'N/A'} / {product.barcode || 'N/A'}</div>
+                        <div className="mt-1 text-xs text-stone-500">
                           Base: {product.baseUnitOfMeasure?.name ?? 'Unit not set'}
                         </div>
                         <div className="mt-1 text-xs text-stone-500">
@@ -1026,6 +1444,16 @@ export default function ProductManager({
                             product.baseUnitOfMeasure?.name
                           )}
                         </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        {product.location || product.rackNumber ? (
+                          <div className="text-sm text-stone-700">
+                            {product.location ? <div>{product.location}</div> : null}
+                            {product.rackNumber ? <div className="text-xs text-stone-400">{product.rackNumber}</div> : null}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-stone-400">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex flex-wrap gap-2">

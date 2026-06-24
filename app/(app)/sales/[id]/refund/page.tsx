@@ -58,7 +58,8 @@ export default async function SaleRefundPage({
         sale={serializeSaleDetail(sale)}
         products={products.map((product) => ({
           ...product,
-          price: product.price.toString()
+          price: product.price.toString(),
+          stockQty: Number(product.stockQty)
         }))}
         taxRate={Number(settings?.taxRate ?? 0)}
         currencySymbol={settings?.currencySymbol ?? '₱'}
