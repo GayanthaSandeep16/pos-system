@@ -444,164 +444,189 @@ export default function AppSidebar({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col gap-4 p-4">
-      <div className="rounded-[32px] border border-white/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(255,255,255,0.84))] p-4 shadow-[0_24px_48px_-30px_rgba(28,25,23,0.36)] backdrop-blur">
-        <div className="flex items-start justify-between gap-3">
-          <div className={`min-w-0 ${isCollapsed ? 'w-full text-center' : ''}`}>
-            <div className={`inline-flex h-12 w-12 items-center justify-center rounded-[18px] bg-[linear-gradient(180deg,#111827,#0f172a)] text-base font-black text-white shadow-[0_18px_30px_-16px_rgba(15,23,42,0.7)] ${isCollapsed ? 'mx-auto' : ''}`}>
-              V
-            </div>
-            {!isCollapsed ? (
-              <>
-                <div className="mt-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-emerald-700">Vertex POS</div>
-                <div className="mt-1 truncate text-xl font-black text-stone-950">{shopName}</div>
-                <div className="mt-1 text-sm text-stone-500">Hardware & materials POS — stock, sales, and supplier ops.</div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="inline-flex rounded-full border border-stone-200 bg-stone-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-600">
-                    {shopTypeLabel}
-                  </span>
-                  <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
-                    {role}
+    <div className="flex h-full flex-col">
+      {/* Brand header */}
+      <div className="shrink-0 px-4 pb-4 pt-5">
+        <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+          {/* Logo mark */}
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_8px_18px_-8px_rgba(5,150,105,0.6)]">
+            <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5">
+              <path d="M4 4.5L9.2 15.5L10 13.2L5.8 4.5H4Z" fill="white" />
+              <path d="M16 4.5L10.8 15.5L10 13.2L14.2 4.5H16Z" fill="rgba(255,255,255,0.55)" />
+            </svg>
+          </div>
+
+          {!isCollapsed ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[15px] font-black tracking-tight text-stone-950">Vertex</span>
+                  <span className="rounded bg-emerald-600 px-[5px] py-px text-[9px] font-bold uppercase tracking-widest text-white">
+                    POS
                   </span>
                 </div>
-                {availableShops.length > 1 ? (
-                  <div className="mt-4 space-y-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-400">Active branch</div>
-                    <select
-                      className="h-11 w-full rounded-2xl border border-stone-200 bg-white px-4 text-sm text-stone-900 outline-none transition hover:border-stone-300 focus:border-emerald-500"
-                      value={activeShopId}
-                      onChange={(event) => void switchShop(event.target.value)}
-                      disabled={switchingShop}
-                    >
-                      {availableShops.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name} ({entry.role})
-                        </option>
-                      ))}
-                    </select>
-                    {switchError ? <div className="text-xs text-red-600">{switchError}</div> : null}
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsCollapsed((value) => !value)}
-            className="hidden h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 lg:inline-flex"
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
-              {isCollapsed ? <path d="m9 6 6 6-6 6" /> : <path d="m15 6-6 6 6 6" />}
-            </svg>
-          </button>
+                <div className="mt-0.5 truncate text-[12px] font-medium text-stone-500">{shopName}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCollapsed((v) => !v)}
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 lg:inline-flex"
+                aria-label="Collapse sidebar"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[14px] w-[14px]">
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsCollapsed((v) => !v)}
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 lg:inline-flex"
+              aria-label="Expand sidebar"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[14px] w-[14px]">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </button>
+          )}
         </div>
-      </div>
 
-      {!isCollapsed ? (
-        <div className="rounded-[30px] border border-emerald-100 bg-[linear-gradient(145deg,rgba(236,253,245,0.92),rgba(255,255,255,0.88),rgba(239,246,255,0.86))] p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-700">Current focus</div>
-          <div className="mt-2 text-lg font-black text-stone-950">{activeLink?.label ?? 'Workspace'}</div>
-          <p className="mt-2 text-sm leading-6 text-stone-600">
-            {activeLink?.description ?? 'Navigate between checkout, material stock, and supplier orders.'}
-          </p>
-        </div>
-      ) : null}
-
-      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
-        {visibleSections.map((section) => (
-          <div key={section.title}>
-            {!isCollapsed ? (
-              <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
-                {section.title}
+        {!isCollapsed ? (
+          <>
+            <div className="mt-3 flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                {shopTypeLabel}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
+                {role}
+              </span>
+            </div>
+            {availableShops.length > 1 ? (
+              <div className="mt-3">
+                <select
+                  className="h-9 w-full rounded-xl border border-stone-200 bg-white px-3 text-xs text-stone-700 outline-none transition hover:border-stone-300 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                  value={activeShopId}
+                  onChange={(event) => void switchShop(event.target.value)}
+                  disabled={switchingShop}
+                >
+                  {availableShops.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name} ({entry.role})
+                    </option>
+                  ))}
+                </select>
+                {switchError ? <div className="mt-1.5 text-[11px] text-red-500">{switchError}</div> : null}
               </div>
             ) : null}
+          </>
+        ) : null}
+      </div>
 
-            <div className="space-y-2">
-              {section.links.map((link) => {
-                const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setIsMobileOpen(false)}
-                    title={isCollapsed ? link.label : undefined}
-                    className={`group flex items-center gap-3 rounded-[26px] border px-3 py-3 transition duration-200 ${
-                      active
-                        ? 'border-emerald-200 bg-[linear-gradient(180deg,rgba(236,253,245,0.95),rgba(255,255,255,0.96))] text-stone-950 shadow-[0_18px_36px_-26px_rgba(5,150,105,0.65)]'
-                        : 'border-transparent text-stone-600 hover:border-stone-200 hover:bg-white/75 hover:text-stone-950'
-                    } ${isCollapsed ? 'justify-center px-2' : ''}`}
-                  >
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition ${
-                        active ? 'bg-white shadow-[0_12px_24px_-18px_rgba(5,150,105,0.55)]' : 'bg-stone-100 group-hover:bg-white'
-                      }`}
+      {/* Divider */}
+      <div className="mx-4 shrink-0 border-t border-stone-100" />
+
+      {/* Nav */}
+      <nav className={`px-3 py-3 ${isCollapsed ? 'flex-1' : 'min-h-0 flex-1 overflow-y-auto'}`}>
+        <div className="space-y-4">
+          {visibleSections.map((section) => (
+            <div key={section.title}>
+              {!isCollapsed ? (
+                <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-stone-400">
+                  {section.title}
+                </div>
+              ) : null}
+
+              <div className="space-y-0.5">
+                {section.links.map((link) => {
+                  const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setIsMobileOpen(false)}
+                      className={`group relative flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px] font-medium transition duration-150 ${
+                        active
+                          ? 'bg-emerald-50 text-stone-900 ring-1 ring-inset ring-emerald-200/70'
+                          : 'text-stone-600 hover:bg-stone-100/70 hover:text-stone-900'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
                     >
-                      <SidebarIcon name={link.icon} active={active} />
-                    </div>
-
-                    {!isCollapsed ? (
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{link.label}</div>
-                        <div className="mt-0.5 truncate text-xs text-stone-500">{link.description}</div>
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
+                          active
+                            ? 'bg-white shadow-sm ring-1 ring-inset ring-stone-100'
+                            : 'group-hover:bg-white/70'
+                        }`}
+                      >
+                        <SidebarIcon name={link.icon} active={active} />
                       </div>
-                    ) : null}
-                  </Link>
-                );
-              })}
+
+                      {!isCollapsed ? (
+                        <span className="min-w-0 flex-1 truncate">{link.label}</span>
+                      ) : (
+                        <div className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 translate-x-1 opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100">
+                          <div className="relative flex items-center">
+                            <div className="absolute -left-[5px] top-1/2 h-0 w-0 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-stone-900" />
+                            <div className="whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg">
+                              {link.label}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </nav>
 
-      {!isCollapsed ? (
-        <div className="rounded-[30px] border border-stone-200/80 bg-white/82 p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Quick access</div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {['/checkout', '/inventory', '/purchases']
-              .map((href) => visibleSections.flatMap((s) => s.links).find((l) => l.href === href))
-              .filter(Boolean)
-              .map((item) => (
-                <Link
-                  key={item!.href}
-                  href={item!.href}
-                  onClick={() => setIsMobileOpen(false)}
-                  className="rounded-2xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-center text-xs font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-white hover:text-stone-950"
-                >
-                  {item!.label}
-                </Link>
-              ))}
-          </div>
-        </div>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={() => signOut({ callbackUrl: '/login' })}
-        aria-label="Sign out"
-        className={`inline-flex items-center justify-center rounded-[22px] border border-stone-300 bg-white px-4 py-3 text-sm font-semibold text-stone-900 shadow-[0_16px_28px_-22px_rgba(28,25,23,0.4)] transition hover:border-stone-400 hover:bg-stone-50 ${isCollapsed ? 'px-0' : ''}`}
-      >
-        {isCollapsed ? (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+      {/* Footer */}
+      <div className="shrink-0 border-t border-stone-100 px-3 py-3">
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          aria-label="Sign out"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-[13px] font-medium text-stone-600 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-4 w-4 shrink-0 text-stone-400"
+          >
             <path d="M15 3h4v18h-4" />
             <path d="m10 17 5-5-5-5" />
             <path d="M15 12H5" />
           </svg>
-        ) : (
-          'Sign out'
-        )}
-      </button>
+          {!isCollapsed ? <span>Sign out</span> : null}
+        </button>
+      </div>
     </div>
   );
 
   return (
     <>
-      <div className="border-b border-white/70 bg-white/78 px-4 py-3 backdrop-blur lg:hidden">
+      <div className="border-b border-stone-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-700">Vertex POS</div>
-            <div className="truncate text-lg font-black text-stone-950">{shopName}</div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_6px_14px_-6px_rgba(5,150,105,0.55)]">
+              <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+                <path d="M4 4.5L9.2 15.5L10 13.2L5.8 4.5H4Z" fill="white" />
+                <path d="M16 4.5L10.8 15.5L10 13.2L14.2 4.5H16Z" fill="rgba(255,255,255,0.55)" />
+              </svg>
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[14px] font-black tracking-tight text-stone-950">Vertex</span>
+                <span className="rounded bg-emerald-600 px-[5px] py-px text-[8px] font-bold uppercase tracking-widest text-white">
+                  POS
+                </span>
+              </div>
+              <div className="truncate text-[11px] font-medium text-stone-500">{shopName}</div>
+            </div>
           </div>
           <button
             type="button"
@@ -609,10 +634,10 @@ export default function AppSidebar({
               setIsCollapsed(false);
               setIsMobileOpen(true);
             }}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white text-stone-700 shadow-[0_14px_28px_-20px_rgba(28,25,23,0.45)]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700"
             aria-label="Open sidebar"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
               <path d="M4 7h16" />
               <path d="M4 12h16" />
               <path d="M4 17h16" />
@@ -631,7 +656,7 @@ export default function AppSidebar({
             onClick={() => setIsMobileOpen(false)}
           >
             <motion.aside
-              className="h-full w-[88vw] max-w-sm border-r border-white/70 bg-[linear-gradient(180deg,rgba(249,250,251,0.98),rgba(244,244,240,0.96))] shadow-[0_40px_120px_-48px_rgba(28,25,23,0.65)]"
+              className="h-full w-[88vw] max-w-sm border-r border-stone-100 bg-white shadow-[8px_0_32px_-8px_rgba(28,25,23,0.12)]"
               initial={{ x: -28, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -24, opacity: 0 }}
@@ -645,8 +670,8 @@ export default function AppSidebar({
       </AnimatePresence>
 
       <aside
-        className={`hidden border-r border-white/80 bg-[linear-gradient(180deg,rgba(249,250,251,0.92),rgba(244,244,240,0.88))] backdrop-blur lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:transition-[width] lg:duration-300 ${
-          isCollapsed ? 'lg:w-28' : 'lg:w-[320px]'
+        className={`hidden border-r border-stone-100 bg-white/95 backdrop-blur lg:sticky lg:top-0 lg:z-20 lg:flex lg:h-screen lg:shrink-0 lg:transition-[width] lg:duration-300 ${
+          isCollapsed ? 'lg:w-20' : 'lg:w-[272px]'
         }`}
       >
         <div className="flex h-full w-full flex-col">{sidebarContent}</div>
