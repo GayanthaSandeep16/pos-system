@@ -16,15 +16,7 @@ export default async function PrintInvoicePage({
     prisma.sale.findFirst({
       where: { id, shopId },
       include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                baseUnitOfMeasure: { select: { name: true } }
-              }
-            }
-          }
-        },
+        items: true,
         customer: {
           select: {
             firstName: true,
@@ -169,9 +161,8 @@ export default async function PrintInvoicePage({
           <table>
             <thead>
               <tr>
-                <th style={{ width: '42%' }}>Description</th>
+                <th style={{ width: '52%' }}>Description</th>
                 <th className="right" style={{ width: '11%' }}>Qty</th>
-                <th style={{ width: '10%' }}>Unit</th>
                 <th className="right" style={{ width: '18%' }}>Unit price</th>
                 <th className="right" style={{ width: '19%' }}>Amount</th>
               </tr>
@@ -181,10 +172,8 @@ export default async function PrintInvoicePage({
                 <tr key={item.id}>
                   <td>
                     <div className="item-name">{item.productName}</div>
-                    {item.variantLabel ? <div className="item-variant">{item.variantLabel}</div> : null}
                   </td>
                   <td className="right">{Number(item.qty)}</td>
-                  <td>{item.product.baseUnitOfMeasure?.name ?? ''}</td>
                   <td className="right">{money(Number(item.unitPrice), currencySymbol)}</td>
                   <td className="right">{money(Number(item.lineTotal), currencySymbol)}</td>
                 </tr>

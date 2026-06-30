@@ -2,37 +2,37 @@ export const SHOP_TYPE_OPTIONS = [
   {
     value: 'GENERAL_RETAIL',
     label: 'General Retail',
-    description: 'Simple stock controls with optional batch and expiry tracking.'
+    description: 'Simple stock controls for everyday retail.'
   },
   {
     value: 'GROCERY_CONVENIENCE',
     label: 'Grocery / Convenience',
-    description: 'Expiry-aware stock with FEFO cues for fast-moving shelf items.'
+    description: 'Fast-moving shelf items with straightforward stock management.'
   },
   {
     value: 'PHARMACY',
     label: 'Pharmacy',
-    description: 'Batch and expiry tracking with longer safety windows for near-expiry alerts.'
+    description: 'Inventory management for health and pharmaceutical products.'
   },
   {
     value: 'FOOD_BEVERAGE',
     label: 'Food / Beverage',
-    description: 'Expiry tracking and FEFO support for consumables and prepared goods.'
+    description: 'Stock management for consumables and prepared goods.'
   },
   {
     value: 'COSMETICS_BEAUTY',
     label: 'Cosmetics / Beauty',
-    description: 'Lot and expiry tracking for shelf-life-sensitive beauty products.'
+    description: 'Inventory controls for beauty and personal care products.'
   },
   {
     value: 'MEDICAL_SUPPLIES',
     label: 'Medical Supplies',
-    description: 'Expiry-aware inventory with batch support for clinical stock.'
+    description: 'Stock management for clinical and medical consumables.'
   },
   {
     value: 'HARDWARE',
     label: 'Hardware',
-    description: 'Straightforward stock controls with simpler defaults and optional tracking.'
+    description: 'Straightforward stock controls for durable-goods workflows.'
   }
 ] as const;
 
@@ -47,16 +47,10 @@ type StarterProduct = {
   price: number;
   stockQty: number;
   reorderPoint: number;
-  trackBatches: boolean;
-  trackExpiry: boolean;
 };
 
 type ShopTypeDefaults = {
   lowStockThreshold: number;
-  batchTrackingEnabled: boolean;
-  expiryTrackingEnabled: boolean;
-  fefoEnabled: boolean;
-  expiryAlertDays: number;
   starterCategories: string[];
   starterSuppliers: Array<{
     name: string;
@@ -80,10 +74,6 @@ export const INVENTORY_REASON_PRESETS = [
 const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
   GENERAL_RETAIL: {
     lowStockThreshold: 5,
-    batchTrackingEnabled: false,
-    expiryTrackingEnabled: false,
-    fefoEnabled: false,
-    expiryAlertDays: 30,
     starterCategories: ['General Merchandise', 'Household', 'Accessories'],
     starterSuppliers: [{ name: 'Main Trade Supplier', contactName: '', phone: '' }],
     starterProducts: [
@@ -95,22 +85,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 80,
         price: 149,
         stockQty: 18,
-        reorderPoint: 4,
-        trackBatches: false,
-        trackExpiry: false
+        reorderPoint: 4
       }
     ],
     hints: [
-      'Batch and expiry tracking start optional so the catalog stays simple.',
       'Reason-coded adjustments help explain losses, damage, and internal use clearly.'
     ]
   },
   GROCERY_CONVENIENCE: {
     lowStockThreshold: 10,
-    batchTrackingEnabled: true,
-    expiryTrackingEnabled: true,
-    fefoEnabled: true,
-    expiryAlertDays: 14,
     starterCategories: ['Beverages', 'Snacks', 'Pantry'],
     starterSuppliers: [{ name: 'Neighborhood Distributor', contactName: '', phone: '' }],
     starterProducts: [
@@ -122,22 +105,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 10,
         price: 18,
         stockQty: 24,
-        reorderPoint: 6,
-        trackBatches: true,
-        trackExpiry: true
+        reorderPoint: 6
       }
     ],
     hints: [
-      'FEFO is emphasized so near-expiry stock surfaces first in inventory review.',
-      'Expiry alerts use a shorter window suited for convenience and grocery turnover.'
+      'Low-stock alerts help surface items that need restocking before they run out.'
     ]
   },
   PHARMACY: {
     lowStockThreshold: 8,
-    batchTrackingEnabled: true,
-    expiryTrackingEnabled: true,
-    fefoEnabled: true,
-    expiryAlertDays: 90,
     starterCategories: ['Medicines', 'Supplements', 'Personal Care'],
     starterSuppliers: [{ name: 'Pharma Distributor', contactName: '', phone: '' }],
     starterProducts: [
@@ -149,22 +125,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 35,
         price: 58,
         stockQty: 20,
-        reorderPoint: 5,
-        trackBatches: true,
-        trackExpiry: true
+        reorderPoint: 5
       }
     ],
     hints: [
-      'Batch and expiry tracking start enabled for safety-sensitive stock.',
-      'Alert windows are longer so near-expiry medicine is flagged earlier.'
+      'Keep reorder points high enough to avoid running out of critical health products.'
     ]
   },
   FOOD_BEVERAGE: {
     lowStockThreshold: 8,
-    batchTrackingEnabled: true,
-    expiryTrackingEnabled: true,
-    fefoEnabled: true,
-    expiryAlertDays: 7,
     starterCategories: ['Beverages', 'Food', 'Desserts'],
     starterSuppliers: [{ name: 'Main Food Supplier', contactName: '', phone: '' }],
     starterProducts: [
@@ -176,22 +145,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 55,
         price: 120,
         stockQty: 12,
-        reorderPoint: 4,
-        trackBatches: true,
-        trackExpiry: true
+        reorderPoint: 4
       }
     ],
     hints: [
-      'Expiry tracking and FEFO start enabled for perishable stock.',
-      'Shorter alert windows help operators react to daily shelf-life pressure.'
+      'Set reorder points on fast-moving items to keep stock replenishment timely.'
     ]
   },
   COSMETICS_BEAUTY: {
     lowStockThreshold: 6,
-    batchTrackingEnabled: true,
-    expiryTrackingEnabled: true,
-    fefoEnabled: true,
-    expiryAlertDays: 60,
     starterCategories: ['Skincare', 'Makeup', 'Hair Care'],
     starterSuppliers: [{ name: 'Beauty Supply Partner', contactName: '', phone: '' }],
     starterProducts: [
@@ -203,22 +165,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 120,
         price: 240,
         stockQty: 10,
-        reorderPoint: 3,
-        trackBatches: true,
-        trackExpiry: true
+        reorderPoint: 3
       }
     ],
     hints: [
-      'Lot and expiry support are available for shelf-life-sensitive beauty goods.',
-      'FEFO visibility helps older cosmetic batches move first.'
+      'Use purchase orders to track restocks and maintain accurate supplier history.'
     ]
   },
   MEDICAL_SUPPLIES: {
     lowStockThreshold: 8,
-    batchTrackingEnabled: true,
-    expiryTrackingEnabled: true,
-    fefoEnabled: true,
-    expiryAlertDays: 120,
     starterCategories: ['Consumables', 'Diagnostics', 'Protective Equipment'],
     starterSuppliers: [{ name: 'Clinical Supply Partner', contactName: '', phone: '' }],
     starterProducts: [
@@ -230,22 +185,15 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 65,
         price: 110,
         stockQty: 15,
-        reorderPoint: 4,
-        trackBatches: true,
-        trackExpiry: true
+        reorderPoint: 4
       }
     ],
     hints: [
-      'Expiry-aware stock control starts enabled for regulated supplies.',
-      'Longer near-expiry windows help avoid waste on critical inventory.'
+      'Reason-coded adjustments help track write-offs and waste for regulated supplies.'
     ]
   },
   HARDWARE: {
     lowStockThreshold: 5,
-    batchTrackingEnabled: false,
-    expiryTrackingEnabled: false,
-    fefoEnabled: false,
-    expiryAlertDays: 30,
     starterCategories: ['Fasteners', 'Hand Tools', 'Electrical'],
     starterSuppliers: [{ name: 'Hardware Trade Supplier', contactName: '', phone: '' }],
     starterProducts: [
@@ -257,14 +205,11 @@ const SHOP_TYPE_DEFAULTS: Record<SupportedShopType, ShopTypeDefaults> = {
         cost: 180,
         price: 320,
         stockQty: 8,
-        reorderPoint: 2,
-        trackBatches: false,
-        trackExpiry: false
+        reorderPoint: 2
       }
     ],
     hints: [
-      'Batch and expiry tracking stay optional for durable-goods workflows.',
-      'Inventory defaults remain simple unless a product specifically needs tighter traceability.'
+      'Stock corrections stay simple — use reason codes to document why stock changed.'
     ]
   }
 };

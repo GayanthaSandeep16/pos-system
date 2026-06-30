@@ -6,7 +6,6 @@ import type { SupplierReturn as SupplierReturnView } from '@/components/supplier
 import { requirePageRole } from '@/lib/authz';
 import { prisma } from '@/lib/prisma';
 import { supplierReturnDetailInclude } from '@/lib/supplier-return-operations';
-import { serializeSupplierInvoice } from '@/lib/purchases';
 import { serializeSupplierReturn } from '@/lib/supplier-returns';
 
 export default async function SuppliersPage() {
@@ -15,32 +14,7 @@ export default async function SuppliersPage() {
     prisma.supplier.findMany({
       where: { shopId },
       include: {
-        _count: { select: { purchases: true, invoices: true } },
-        invoices: {
-          include: {
-            purchase: {
-              select: {
-                id: true,
-                purchaseNumber: true,
-                status: true
-              }
-            },
-            payments: {
-              include: {
-                createdByUser: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true
-                  }
-                }
-              },
-              orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }]
-            },
-            payableEntry: true
-          },
-          orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }]
-        }
+        _count: { select: { purchases: true } }
       },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }]
     }),
@@ -67,7 +41,7 @@ export default async function SuppliersPage() {
     <div className="space-y-6">
       <AppHeader
         title="Suppliers"
-        subtitle="Keep supplier contacts, invoices, outstanding balances, and payment history visible from one practical operations screen."
+        subtitle="Keep supplier contacts and purchase history visible from one practical operations screen."
       />
       <SupplierReturnManager
         suppliers={suppliers.map((supplier) => ({
@@ -84,10 +58,7 @@ export default async function SuppliersPage() {
         currencySymbol={settings?.currencySymbol ?? 'PHP '}
       />
       <SupplierManager
-        initialSuppliers={suppliers.map((supplier) => ({
-          ...supplier,
-          invoices: supplier.invoices.map(serializeSupplierInvoice)
-        })) as unknown as SupplierView[]}
+        initialSuppliers={suppliers as unknown as SupplierView[]}
         currencySymbol={settings?.currencySymbol ?? 'PHP '}
       />
     </div>

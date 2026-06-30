@@ -33,7 +33,6 @@ type IconName =
   | 'categories'
   | 'customers'
   | 'inventory'
-  | 'transfers'
   | 'suppliers'
   | 'purchases'
   | 'reports'
@@ -137,13 +136,6 @@ const sections: Array<{ title: string; links: NavLink[] }> = [
         requiredPermission: 'ADJUST_INVENTORY'
       },
       {
-        href: '/transfers',
-        label: 'Transfers',
-        description: 'Move stock between branches with send and receive controls.',
-        icon: 'transfers',
-        minRole: 'MANAGER'
-      },
-      {
         href: '/purchases',
         label: 'Purchases',
         description: 'Handle supplier orders and receiving.',
@@ -187,7 +179,7 @@ const sections: Array<{ title: string; links: NavLink[] }> = [
       {
         href: '/customers',
         label: 'Customers',
-        description: 'Track customer history, loyalty, and receivables.',
+        description: 'Track customer history and open receivables.',
         icon: 'customers',
         minRole: 'MANAGER'
       },
@@ -321,15 +313,6 @@ function SidebarIcon({ name, active = false }: { name: IconName; active?: boolea
           <path d="M7 7V4h10v3" />
           <path d="M5 7h14v12H5z" />
           <path d="M9 12h6" />
-        </svg>
-      );
-    case 'transfers':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`${common} ${color}`}>
-          <path d="M7 7h10" />
-          <path d="m13 4 4 3-4 3" />
-          <path d="M17 17H7" />
-          <path d="m11 14-4 3 4 3" />
         </svg>
       );
     case 'suppliers':

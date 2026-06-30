@@ -1289,7 +1289,6 @@ export async function getReorderReportData(shopId: string) {
       where: { shopId, isActive: true },
       include: {
         category: { select: { name: true } },
-        baseUnitOfMeasure: { select: { name: true } },
         supplierProductPrices: {
           include: { supplier: { select: { id: true, name: true } } },
           orderBy: { lastPurchasedAt: 'desc' },
@@ -1316,7 +1315,6 @@ export async function getReorderReportData(shopId: string) {
         reorderPoint,
         stockLevel: level,
         suggestedOrderQty: roundCurrency(Math.max(reorderPoint - stockQty, 0)),
-        unitName: p.baseUnitOfMeasure?.name ?? 'Unit',
         primarySupplier: p.supplierProductPrices[0]?.supplier.name ?? null,
         primarySupplierLastPrice: p.supplierProductPrices[0]
           ? Number(p.supplierProductPrices[0].lastPrice)
@@ -1350,7 +1348,6 @@ export async function getStockAgingReportData(shopId: string) {
       where: { shopId, isActive: true },
       include: {
         category: { select: { name: true } },
-        baseUnitOfMeasure: { select: { name: true } },
         inventoryMoves: {
           where: { type: 'SALE_COMPLETED' },
           orderBy: { createdAt: 'desc' },
@@ -1378,7 +1375,6 @@ export async function getStockAgingReportData(shopId: string) {
         categoryName: p.category?.name ?? 'Uncategorized',
         stockQty,
         costValue,
-        unitName: p.baseUnitOfMeasure?.name ?? 'Unit',
         lastSaleDate: lastSaleDate?.toISOString() ?? null,
         daysSinceLastSale,
         isDeadStock: daysSinceLastSale === null || daysSinceLastSale >= 90
@@ -1410,9 +1406,6 @@ export async function getSupplierHistoryData(shopId: string) {
       where: { shopId },
       include: {
         purchases: {
-          include: {
-            supplierInvoice: { select: { totalAmount: true } }
-          },
           orderBy: { createdAt: 'desc' }
         },
         supplierProductPrices: {
@@ -1430,8 +1423,8 @@ export async function getSupplierHistoryData(shopId: string) {
     const orders = supplier.purchases;
     const totalSpend = roundCurrency(
       orders
-        .filter((po) => po.supplierInvoice)
-        .reduce((sum, po) => sum + Number(po.supplierInvoice!.totalAmount), 0)
+        .filter((po) => po.status === 'FULLY_RECEIVED' || po.status === 'PARTIALLY_RECEIVED' || po.status === 'CLOSED')
+        .reduce((sum, po) => sum + Number(po.totalAmount), 0)
     );
     return {
       id: supplier.id,
@@ -1455,8 +1448,8 @@ export async function getSupplierHistoryData(shopId: string) {
         id: po.id,
         purchaseNumber: po.purchaseNumber,
         status: po.status,
-        createdAt: po.createdAt.toISOString(),
-        invoiceTotal: po.supplierInvoice ? Number(po.supplierInvoice.totalAmount) : null
+        totalAmount: Number(po.totalAmount),
+        createdAt: po.createdAt.toISOString()
       }))
     };
   });

@@ -1,46 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
-import { dateTime, money, shortDate } from '@/lib/format';
-import { PAYMENT_METHODS } from '@/lib/payments';
+import { dateTime, money } from '@/lib/format';
 import {
   CreatePurchaseStatus,
-  getPayableStatusLabel,
-  getPurchaseReceivedUnitQty,
-  getPurchaseRemainingBaseQty,
-  getPurchaseRemainingUnitQty,
+  getPurchaseReceivedQty,
+  getPurchaseRemainingQty,
   getPurchaseStatusLabel,
-  payableStatusTone,
   purchaseStatusTone
 } from '@/lib/purchases';
-import { summarizeConversions } from '@/lib/uom';
 
 type Supplier = { id: string; name: string };
-type UnitOfMeasure = { id: string; code: string; name: string; isBase: boolean };
 type Product = {
   id: string;
   name: string;
   cost: string;
   stockQty: number;
-  baseUnitOfMeasureId: string | null;
-  baseUnitOfMeasure?: UnitOfMeasure | null;
-  uomConversions: Array<{
-    id: string;
-    unitOfMeasureId: string;
-    ratioToBase: number;
-    unitOfMeasure: UnitOfMeasure;
-  }>;
 };
 type PurchaseItem = {
   id: string;
   productId: string;
-  unitName: string;
-  ratioToBase: number;
   receivedBaseQty: number;
   productName: string;
   qty: number;
@@ -63,38 +47,6 @@ type PurchaseReceipt = {
   receivedByUser: { id: string; name: string | null; email: string };
   items: PurchaseReceiptItem[];
 };
-type SupplierPayment = {
-  id: string;
-  method: string;
-  amount: string;
-  referenceNumber: string | null;
-  paidAt: string;
-  createdAt: string;
-  createdByUser: { id: string; name: string | null; email: string };
-};
-type AccountsPayableEntry = {
-  id: string;
-  amountDue: string;
-  amountPaid: string;
-  balance: string;
-  status: string;
-  dueDate: string;
-  createdAt: string;
-  updatedAt: string;
-};
-type SupplierInvoice = {
-  id: string;
-  invoiceNumber: string;
-  invoiceDate: string;
-  dueDate: string;
-  totalAmount: string;
-  paymentStatus: string;
-  notes: string | null;
-  createdAt: string;
-  updatedAt: string;
-  payments?: SupplierPayment[];
-  payableEntry?: AccountsPayableEntry | null;
-};
 export type Purchase = {
   id: string;
   purchaseNumber: string;
@@ -107,15 +59,10 @@ export type Purchase = {
   supplier: { name: string };
   items: PurchaseItem[];
   receipts?: PurchaseReceipt[];
-  supplierInvoice?: SupplierInvoice | null;
 };
 type Line = {
   productId: string;
   productName: string;
-  unitOfMeasureId: string;
-  unitName: string;
-  ratioToBase: number;
-  receivedBaseQty: number;
   qty: number;
   unitCost: number;
 };
@@ -123,19 +70,6 @@ type ReceiptDraft = {
   receivedAt: string;
   notes: string;
   items: Record<string, string>;
-};
-type InvoiceDraft = {
-  invoiceNumber: string;
-  invoiceDate: string;
-  dueDate: string;
-  totalAmount: string;
-  notes: string;
-};
-type PaymentDraft = {
-  method: string;
-  amount: string;
-  referenceNumber: string;
-  paidAt: string;
 };
 
 function toDateInputValue(value = new Date()) {
@@ -182,40 +116,19 @@ function initializeReceiptDraft(purchase: Purchase): ReceiptDraft {
     receivedAt: toDateInputValue(),
     notes: '',
     items: Object.fromEntries(
-      purchase.items.map((item) => [item.id, String(getPurchaseRemainingUnitQty(item))])
+      purchase.items.map((item) => [item.id, String(getPurchaseRemainingQty(item))])
     )
-  };
-}
-
-function initializeInvoiceDraft(purchase: Purchase): InvoiceDraft {
-  return {
-    invoiceNumber: purchase.supplierInvoice?.invoiceNumber ?? '',
-    invoiceDate: purchase.supplierInvoice?.invoiceDate?.slice(0, 10) ?? toDateInputValue(),
-    dueDate: purchase.supplierInvoice?.dueDate?.slice(0, 10) ?? toDateInputValue(),
-    totalAmount: purchase.supplierInvoice?.totalAmount ?? purchase.totalAmount,
-    notes: purchase.supplierInvoice?.notes ?? ''
-  };
-}
-
-function initializePaymentDraft(invoice: SupplierInvoice | null | undefined): PaymentDraft {
-  return {
-    method: PAYMENT_METHODS[0],
-    amount: invoice?.payableEntry?.balance ?? '0',
-    referenceNumber: '',
-    paidAt: toDateInputValue()
   };
 }
 
 export default function PurchaseManager({
   suppliers,
   products,
-  units,
   purchases,
   currencySymbol
 }: {
   suppliers: Supplier[];
   products: Product[];
-  units: UnitOfMeasure[];
   purchases: Purchase[];
   currencySymbol: string;
 }) {
@@ -223,53 +136,18 @@ export default function PurchaseManager({
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? '');
   const [status, setStatus] = useState<CreatePurchaseStatus>('DRAFT');
   const [selectedProductId, setSelectedProductId] = useState(products[0]?.id ?? '');
-  const [selectedUnitId, setSelectedUnitId] = useState(
-    products[0]?.uomConversions[0]?.unitOfMeasureId ?? products[0]?.baseUnitOfMeasureId ?? units[0]?.id ?? ''
-  );
   const [qty, setQty] = useState('1');
   const [unitCost, setUnitCost] = useState(products[0]?.cost ?? '0');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [receiptDrafts, setReceiptDrafts] = useState<Record<string, ReceiptDraft>>({});
-  const [invoiceDrafts, setInvoiceDrafts] = useState<Record<string, InvoiceDraft>>({});
-  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, PaymentDraft>>({});
   const [activeReceiptId, setActiveReceiptId] = useState<string | null>(null);
-  const [activeInvoiceId, setActiveInvoiceId] = useState<string | null>(null);
-  const [activePaymentId, setActivePaymentId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [busyPurchaseId, setBusyPurchaseId] = useState<string | null>(null);
 
-  const selectedProduct = useMemo(
-    () => products.find((product) => product.id === selectedProductId),
-    [products, selectedProductId]
-  );
-  const availableUnits = useMemo(() => {
-    if (!selectedProduct) {
-      return [];
-    }
-
-    const options = [];
-    if (selectedProduct.baseUnitOfMeasure) {
-      options.push({
-        unitOfMeasureId: selectedProduct.baseUnitOfMeasure.id,
-        unitName: selectedProduct.baseUnitOfMeasure.name,
-        ratioToBase: 1
-      });
-    }
-
-    for (const conversion of selectedProduct.uomConversions) {
-      options.push({
-        unitOfMeasureId: conversion.unitOfMeasureId,
-        unitName: conversion.unitOfMeasure.name,
-        ratioToBase: conversion.ratioToBase
-      });
-    }
-
-    return options;
-  }, [selectedProduct]);
-  const selectedUnit = availableUnits.find((unit) => unit.unitOfMeasureId === selectedUnitId) ?? availableUnits[0] ?? null;
+  const selectedProduct = products.find((product) => product.id === selectedProductId);
   const lineTotal = lines.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
   const canCreatePurchase = suppliers.length > 0 && products.length > 0;
   const missingSetup = [
@@ -292,11 +170,6 @@ export default function PurchaseManager({
       return;
     }
 
-    if (!selectedUnit) {
-      setError('Select a purchase unit.');
-      return;
-    }
-
     const parsedQty = Number(qty);
     const parsedCost = Number(unitCost);
 
@@ -311,18 +184,11 @@ export default function PurchaseManager({
     }
 
     setLines((currentLines) => {
-      const existing = currentLines.find(
-        (line) => line.productId === selectedProduct.id && line.unitOfMeasureId === selectedUnit.unitOfMeasureId
-      );
+      const existing = currentLines.find((line) => line.productId === selectedProduct.id);
       if (existing) {
         return currentLines.map((line) =>
-          line.productId === selectedProduct.id && line.unitOfMeasureId === selectedUnit.unitOfMeasureId
-            ? {
-                ...line,
-                qty: line.qty + parsedQty,
-                receivedBaseQty: (line.qty + parsedQty) * line.ratioToBase,
-                unitCost: parsedCost
-              }
+          line.productId === selectedProduct.id
+            ? { ...line, qty: line.qty + parsedQty, unitCost: parsedCost }
             : line
         );
       }
@@ -332,10 +198,6 @@ export default function PurchaseManager({
         {
           productId: selectedProduct.id,
           productName: selectedProduct.name,
-          unitOfMeasureId: selectedUnit.unitOfMeasureId,
-          unitName: selectedUnit.unitName,
-          ratioToBase: selectedUnit.ratioToBase,
-          receivedBaseQty: parsedQty * selectedUnit.ratioToBase,
           qty: parsedQty,
           unitCost: parsedCost
         }
@@ -344,10 +206,8 @@ export default function PurchaseManager({
     setQty('1');
   }
 
-  function removeLine(productId: string, unitOfMeasureId: string) {
-    setLines((currentLines) =>
-      currentLines.filter((line) => !(line.productId === productId && line.unitOfMeasureId === unitOfMeasureId))
-    );
+  function removeLine(productId: string) {
+    setLines((currentLines) => currentLines.filter((line) => line.productId !== productId));
   }
 
   async function createPurchase() {
@@ -375,7 +235,6 @@ export default function PurchaseManager({
         notes: notes || null,
         items: lines.map((line) => ({
           productId: line.productId,
-          unitOfMeasureId: line.unitOfMeasureId,
           qty: line.qty,
           unitCost: line.unitCost
         }))
@@ -472,79 +331,6 @@ export default function PurchaseManager({
     setSuccess('Delivery received and inventory updated.');
   }
 
-  async function saveInvoice(purchase: Purchase) {
-    const draft = invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase);
-
-    setBusyPurchaseId(purchase.id);
-    setError('');
-    setSuccess('');
-
-    const response = await fetch(`/api/purchases/${purchase.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'UPSERT_INVOICE',
-        invoiceNumber: draft.invoiceNumber,
-        invoiceDate: draft.invoiceDate,
-        dueDate: draft.dueDate,
-        totalAmount: Number(draft.totalAmount),
-        notes: draft.notes || null
-      })
-    });
-
-    const data = await response.json().catch(() => ({ error: 'Failed to save supplier invoice.' }));
-    setBusyPurchaseId(null);
-
-    if (!response.ok) {
-      setError(data.error ?? 'Failed to save supplier invoice.');
-      return;
-    }
-
-    replacePurchase(data.purchase);
-    setInvoiceDrafts((current) => ({
-      ...current,
-      [purchase.id]: initializeInvoiceDraft(data.purchase)
-    }));
-    setActiveInvoiceId(null);
-    setSuccess(purchase.supplierInvoice ? 'Supplier invoice updated.' : 'Supplier invoice recorded.');
-  }
-
-  async function recordPayment(purchase: Purchase) {
-    const draft = paymentDrafts[purchase.id] ?? initializePaymentDraft(purchase.supplierInvoice);
-
-    setBusyPurchaseId(purchase.id);
-    setError('');
-    setSuccess('');
-
-    const response = await fetch(`/api/purchases/${purchase.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'RECORD_PAYMENT',
-        method: draft.method,
-        amount: Number(draft.amount),
-        referenceNumber: draft.referenceNumber || null,
-        paidAt: draft.paidAt
-      })
-    });
-
-    const data = await response.json().catch(() => ({ error: 'Failed to record supplier payment.' }));
-    setBusyPurchaseId(null);
-
-    if (!response.ok) {
-      setError(data.error ?? 'Failed to record supplier payment.');
-      return;
-    }
-
-    replacePurchase(data.purchase);
-    setPaymentDrafts((current) => ({
-      ...current,
-      [purchase.id]: initializePaymentDraft(data.purchase.supplierInvoice)
-    }));
-    setActivePaymentId(null);
-    setSuccess('Supplier payment recorded.');
-  }
-
   return (
     <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
       <Card>
@@ -585,7 +371,7 @@ export default function PurchaseManager({
               <option value="FULLY_RECEIVED">Create and receive immediately</option>
             </select>
 
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid gap-3 md:grid-cols-3">
               <select
                 className="rounded-xl border border-stone-300 bg-stone-50 px-4 py-2.5 text-sm"
                 value={selectedProductId}
@@ -594,7 +380,6 @@ export default function PurchaseManager({
                   const hit = products.find((product) => product.id === event.target.value);
                   if (hit) {
                     setUnitCost(hit.cost);
-                    setSelectedUnitId(hit.uomConversions[0]?.unitOfMeasureId ?? hit.baseUnitOfMeasureId ?? '');
                   }
                 }}
               >
@@ -604,38 +389,13 @@ export default function PurchaseManager({
                   </option>
                 ))}
               </select>
-              <select
-                className="rounded-xl border border-stone-300 bg-stone-50 px-4 py-2.5 text-sm"
-                value={selectedUnitId}
-                onChange={(event) => setSelectedUnitId(event.target.value)}
-              >
-                {availableUnits.map((unit) => (
-                  <option key={unit.unitOfMeasureId} value={unit.unitOfMeasureId}>
-                    {unit.unitName}
-                  </option>
-                ))}
-              </select>
               <Input type="number" min={1} value={qty} onChange={(event) => setQty(event.target.value)} />
               <Input type="number" step="0.01" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
             </div>
 
             {selectedProduct ? (
               <div className="rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-                Current stock for <span className="font-semibold text-stone-900">{selectedProduct.name}</span>: {selectedProduct.stockQty} {selectedProduct.baseUnitOfMeasure?.name.toLowerCase() ?? 'base units'}
-                <div className="mt-1 text-xs text-stone-500">
-                  {summarizeConversions(
-                    selectedProduct.uomConversions.map((conversion) => ({
-                      unitName: conversion.unitOfMeasure.name,
-                      ratioToBase: conversion.ratioToBase
-                    })),
-                    selectedProduct.baseUnitOfMeasure?.name
-                  )}
-                </div>
-                {selectedUnit ? (
-                  <div className="mt-1 text-xs text-stone-500">
-                    Receipt preview: {qty || '0'} {selectedUnit.unitName.toLowerCase()}{Number(qty) === 1 ? '' : 's'} = {(Number(qty) || 0) * selectedUnit.ratioToBase} {selectedProduct.baseUnitOfMeasure?.name.toLowerCase() ?? 'base units'}
-                  </div>
-                ) : null}
+                Current stock for <span className="font-semibold text-stone-900">{selectedProduct.name}</span>: {selectedProduct.stockQty} units
               </div>
             ) : null}
 
@@ -650,16 +410,13 @@ export default function PurchaseManager({
             <div className="space-y-2 rounded-2xl bg-stone-50 p-4">
               {lines.length ? (
                 lines.map((line) => (
-                  <div key={`${line.productId}-${line.unitOfMeasureId}`} className="flex items-center justify-between gap-3 text-sm text-stone-700">
+                  <div key={line.productId} className="flex items-center justify-between gap-3 text-sm text-stone-700">
                     <span>
-                      {line.productName} | {line.qty} {line.unitName.toLowerCase()}{line.qty === 1 ? '' : 's'} x {money(line.unitCost, currencySymbol)}
-                      <span className="ml-2 text-xs text-stone-500">
-                        ({line.receivedBaseQty} base units)
-                      </span>
+                      {line.productName} | {line.qty} × {money(line.unitCost, currencySymbol)}
                     </span>
                     <div className="flex items-center gap-3">
                       <span>{money(line.qty * line.unitCost, currencySymbol)}</span>
-                      <Button type="button" variant="ghost" onClick={() => removeLine(line.productId, line.unitOfMeasureId)}>
+                      <Button type="button" variant="ghost" onClick={() => removeLine(line.productId)}>
                         Remove
                       </Button>
                     </div>
@@ -689,8 +446,6 @@ export default function PurchaseManager({
         <div className="space-y-4">
           {history.length ? (
             history.map((purchase) => {
-              const invoice = purchase.supplierInvoice ?? null;
-              const outstandingBalance = Number(invoice?.payableEntry?.balance ?? 0);
               const statusActions = getAvailableStatusActions(purchase.status);
 
               return (
@@ -702,11 +457,6 @@ export default function PurchaseManager({
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Badge tone={purchaseStatusTone(purchase.status)}>{getPurchaseStatusLabel(purchase.status)}</Badge>
                         <Badge tone="blue">{purchase.items.length} line(s)</Badge>
-                        {invoice?.payableEntry ? (
-                          <Badge tone={payableStatusTone(invoice.payableEntry.status)}>
-                            {getPayableStatusLabel(invoice.payableEntry.status)}
-                          </Badge>
-                        ) : null}
                       </div>
                     </div>
                     <div className="text-right">
@@ -720,9 +470,8 @@ export default function PurchaseManager({
 
                   <div className="mt-4 space-y-2 rounded-2xl bg-stone-50 p-4 text-sm text-stone-700">
                     {purchase.items.map((item) => {
-                      const receivedUnits = getPurchaseReceivedUnitQty(item);
-                      const remainingUnits = getPurchaseRemainingUnitQty(item);
-                      const remainingBaseQty = getPurchaseRemainingBaseQty(item);
+                      const receivedQty = getPurchaseReceivedQty(item);
+                      const remainingQty = getPurchaseRemainingQty(item);
 
                       return (
                         <div key={item.id} className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
@@ -730,10 +479,7 @@ export default function PurchaseManager({
                             <div>
                               <div className="font-semibold text-stone-900">{item.productName}</div>
                               <div className="text-xs text-stone-500">
-                                Ordered {item.qty} {item.unitName.toLowerCase()}{item.qty === 1 ? '' : 's'} / Received {receivedUnits} / Remaining {remainingUnits}
-                              </div>
-                              <div className="mt-1 text-xs text-stone-500">
-                                Remaining base qty: {remainingBaseQty}
+                                Ordered {item.qty} / Received {receivedQty} / Remaining {remainingQty}
                               </div>
                             </div>
                             <div className="text-sm font-semibold text-stone-700">
@@ -776,38 +522,6 @@ export default function PurchaseManager({
                         Receive delivery
                       </Button>
                     ) : null}
-                    {purchase.status !== 'CANCELLED' ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                          setInvoiceDrafts((current) => ({
-                            ...current,
-                            [purchase.id]: current[purchase.id] ?? initializeInvoiceDraft(purchase)
-                          }));
-                          setActiveInvoiceId((current) => (current === purchase.id ? null : purchase.id));
-                        }}
-                        disabled={busyPurchaseId === purchase.id}
-                      >
-                        {purchase.supplierInvoice ? 'Edit invoice' : 'Add invoice'}
-                      </Button>
-                    ) : null}
-                    {invoice ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                          setPaymentDrafts((current) => ({
-                            ...current,
-                            [purchase.id]: current[purchase.id] ?? initializePaymentDraft(invoice)
-                          }));
-                          setActivePaymentId((current) => (current === purchase.id ? null : purchase.id));
-                        }}
-                        disabled={busyPurchaseId === purchase.id || outstandingBalance <= 0}
-                      >
-                        Record payment
-                      </Button>
-                    ) : null}
                   </div>
 
                   {activeReceiptId === purchase.id ? (
@@ -847,13 +561,13 @@ export default function PurchaseManager({
                             <div>
                               <div className="font-semibold text-stone-900">{item.productName}</div>
                               <div className="text-xs text-stone-500">
-                                Remaining {getPurchaseRemainingUnitQty(item)} {item.unitName.toLowerCase()}{getPurchaseRemainingUnitQty(item) === 1 ? '' : 's'}
+                                Remaining {getPurchaseRemainingQty(item)}
                               </div>
                             </div>
                             <Input
                               type="number"
                               min={0}
-                              max={getPurchaseRemainingUnitQty(item)}
+                              max={getPurchaseRemainingQty(item)}
                               value={(receiptDrafts[purchase.id] ?? initializeReceiptDraft(purchase)).items[item.id] ?? ''}
                               onChange={(event) =>
                                 setReceiptDrafts((current) => ({
@@ -917,229 +631,6 @@ export default function PurchaseManager({
                         <div className="text-sm text-stone-500">No deliveries recorded yet.</div>
                       )}
                     </div>
-                  </div>
-
-                  <div className="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-semibold text-stone-900">Supplier invoice and payable</div>
-                        <div className="text-xs text-stone-500">Keep invoice details and payment balance tied to this purchase.</div>
-                      </div>
-                      {invoice?.payableEntry ? (
-                        <div className="text-right">
-                          <div className="text-xs text-stone-500">Outstanding</div>
-                          <div className="font-black text-stone-900">{money(invoice.payableEntry.balance, currencySymbol)}</div>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {invoice ? (
-                      <div className="mt-3 rounded-2xl border border-stone-200 bg-white px-4 py-4">
-                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                          <div>
-                            <div className="font-semibold text-stone-900">{invoice.invoiceNumber}</div>
-                            <div className="mt-1 flex flex-wrap gap-2">
-                              <Badge tone={payableStatusTone(invoice.paymentStatus)}>
-                                {getPayableStatusLabel(invoice.paymentStatus)}
-                              </Badge>
-                              <Badge tone="stone">Due {shortDate(invoice.dueDate)}</Badge>
-                            </div>
-                          </div>
-                          <div className="text-right text-sm text-stone-600">
-                            <div>Total {money(invoice.totalAmount, currencySymbol)}</div>
-                            <div>Paid {money(invoice.payableEntry?.amountPaid ?? '0', currencySymbol)}</div>
-                            <div>Balance {money(invoice.payableEntry?.balance ?? '0', currencySymbol)}</div>
-                          </div>
-                        </div>
-                        <div className="mt-3 text-sm text-stone-500">
-                          Invoice date {shortDate(invoice.invoiceDate)}
-                          {invoice.notes ? ` / ${invoice.notes}` : ''}
-                        </div>
-
-                        <div className="mt-4 space-y-2">
-                          <div className="text-sm font-semibold text-stone-900">Payment history</div>
-                          {invoice.payments?.length ? (
-                            invoice.payments.map((payment) => (
-                              <div key={payment.id} className="flex flex-col gap-1 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-700 md:flex-row md:items-center md:justify-between">
-                                <div>
-                                  <div className="font-semibold text-stone-900">
-                                    {payment.method} / {money(payment.amount, currencySymbol)}
-                                  </div>
-                                  <div className="text-xs text-stone-500">
-                                    {dateTime(payment.paidAt)} / {payment.createdByUser.name ?? payment.createdByUser.email}
-                                  </div>
-                                </div>
-                                <div className="text-xs text-stone-500">
-                                  {payment.referenceNumber ? `Ref ${payment.referenceNumber}` : 'No reference'}
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="text-sm text-stone-500">No supplier payments recorded yet.</div>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-3 text-sm text-stone-500">No supplier invoice recorded for this purchase yet.</div>
-                    )}
-
-                    {activeInvoiceId === purchase.id ? (
-                      <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <Input
-                            placeholder="Invoice number"
-                            value={(invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase)).invoiceNumber}
-                            onChange={(event) =>
-                              setInvoiceDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializeInvoiceDraft(purchase)),
-                                  invoiceNumber: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                          <Input
-                            type="number"
-                            step="0.01"
-                            placeholder="Invoice total"
-                            value={(invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase)).totalAmount}
-                            onChange={(event) =>
-                              setInvoiceDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializeInvoiceDraft(purchase)),
-                                  totalAmount: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                          <Input
-                            type="date"
-                            value={(invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase)).invoiceDate}
-                            onChange={(event) =>
-                              setInvoiceDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializeInvoiceDraft(purchase)),
-                                  invoiceDate: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                          <Input
-                            type="date"
-                            value={(invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase)).dueDate}
-                            onChange={(event) =>
-                              setInvoiceDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializeInvoiceDraft(purchase)),
-                                  dueDate: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                        </div>
-                        <textarea
-                          className="mt-3 min-h-24 w-full rounded-2xl border border-stone-200 bg-white/88 px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 hover:border-stone-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                          placeholder="Invoice notes"
-                          value={(invoiceDrafts[purchase.id] ?? initializeInvoiceDraft(purchase)).notes}
-                          onChange={(event) =>
-                            setInvoiceDrafts((current) => ({
-                              ...current,
-                              [purchase.id]: {
-                                ...(current[purchase.id] ?? initializeInvoiceDraft(purchase)),
-                                notes: event.target.value
-                              }
-                            }))
-                          }
-                        />
-                        <div className="mt-4 flex gap-2">
-                          <Button type="button" onClick={() => saveInvoice(purchase)} disabled={busyPurchaseId === purchase.id}>
-                            {busyPurchaseId === purchase.id ? 'Saving invoice...' : 'Save invoice'}
-                          </Button>
-                          <Button type="button" variant="ghost" onClick={() => setActiveInvoiceId(null)}>
-                            Hide
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {activePaymentId === purchase.id && invoice ? (
-                      <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <select
-                            className="rounded-xl border border-stone-300 bg-stone-50 px-4 py-2.5 text-sm"
-                            value={(paymentDrafts[purchase.id] ?? initializePaymentDraft(invoice)).method}
-                            onChange={(event) =>
-                              setPaymentDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializePaymentDraft(invoice)),
-                                  method: event.target.value
-                                }
-                              }))
-                            }
-                          >
-                            {PAYMENT_METHODS.map((method) => (
-                              <option key={method} value={method}>
-                                {method}
-                              </option>
-                            ))}
-                          </select>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            placeholder="Amount"
-                            value={(paymentDrafts[purchase.id] ?? initializePaymentDraft(invoice)).amount}
-                            onChange={(event) =>
-                              setPaymentDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializePaymentDraft(invoice)),
-                                  amount: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                          <Input
-                            placeholder="Reference number"
-                            value={(paymentDrafts[purchase.id] ?? initializePaymentDraft(invoice)).referenceNumber}
-                            onChange={(event) =>
-                              setPaymentDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializePaymentDraft(invoice)),
-                                  referenceNumber: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                          <Input
-                            type="date"
-                            value={(paymentDrafts[purchase.id] ?? initializePaymentDraft(invoice)).paidAt}
-                            onChange={(event) =>
-                              setPaymentDrafts((current) => ({
-                                ...current,
-                                [purchase.id]: {
-                                  ...(current[purchase.id] ?? initializePaymentDraft(invoice)),
-                                  paidAt: event.target.value
-                                }
-                              }))
-                            }
-                          />
-                        </div>
-                        <div className="mt-4 flex gap-2">
-                          <Button type="button" onClick={() => recordPayment(purchase)} disabled={busyPurchaseId === purchase.id}>
-                            {busyPurchaseId === purchase.id ? 'Saving payment...' : 'Record payment'}
-                          </Button>
-                          <Button type="button" variant="ghost" onClick={() => setActivePaymentId(null)}>
-                            Hide
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
                   </div>
                 </div>
               );

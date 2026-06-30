@@ -14,7 +14,6 @@ import {
 } from '@/lib/parked-sales';
 import { getCustomerDisplayName } from '@/lib/customers';
 import { collapseSaleItems, normalizeText } from '@/lib/inventory';
-import { buildVariantLabel } from '@/lib/product-merchandising';
 import { prisma } from '@/lib/prisma';
 
 
@@ -51,10 +50,7 @@ export async function GET(request: Request) {
                 {
                   items: {
                     some: {
-                      OR: [
-                        { productName: { contains: search, mode: 'insensitive' } },
-                        { variantLabel: { contains: search, mode: 'insensitive' } }
-                      ]
+                      productName: { contains: search, mode: 'insensitive' }
                     }
                   }
                 }
@@ -110,9 +106,6 @@ export async function POST(request: Request) {
         where: {
           shopId,
           id: { in: items.map((item) => item.productId) }
-        },
-        include: {
-          variants: true
         }
       }),
       parsed.data.customerId
@@ -141,17 +134,10 @@ export async function POST(request: Request) {
         throw new Error('PRODUCT_NOT_FOUND');
       }
 
-      const variant = item.variantId ? product.variants.find((entry) => entry.id === item.variantId) ?? null : null;
-      if (item.variantId && (!variant || !variant.isActive)) {
-        throw new Error('VARIANT_NOT_FOUND');
-      }
-
-      const unitPrice = Number(variant?.priceOverride ?? product.price);
+      const unitPrice = Number(product.price);
       return {
         productId: item.productId,
-        productVariantId: variant?.id ?? null,
         productName: product.name,
-        variantLabel: variant ? buildVariantLabel(variant) || null : null,
         qty: item.qty,
         unitPrice,
         lineTotal: unitPrice * item.qty
@@ -184,9 +170,7 @@ export async function POST(request: Request) {
           items: {
             create: heldItems.map((item) => ({
               productId: item.productId,
-              productVariantId: item.productVariantId,
               productName: item.productName,
-              variantLabel: item.variantLabel,
               qty: item.qty,
               unitPrice: item.unitPrice,
               lineTotal: item.lineTotal
@@ -234,13 +218,6 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === 'PRODUCT_NOT_FOUND') {
       return NextResponse.json(
         { error: 'One or more selected products were not found.' },
-        { status: 404 }
-      );
-    }
-
-    if (error instanceof Error && error.message === 'VARIANT_NOT_FOUND') {
-      return NextResponse.json(
-        { error: 'One or more selected variants were not found.' },
         { status: 404 }
       );
     }

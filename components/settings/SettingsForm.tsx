@@ -45,10 +45,6 @@ type Props = {
     reorderSafetyStock: number;
     offlineStockStrict: boolean;
     offlineStockMaxAgeMinutes: number;
-    batchTrackingEnabled: boolean;
-    expiryTrackingEnabled: boolean;
-    fefoEnabled: boolean;
-    expiryAlertDays: number;
     openingFloatRequired: boolean;
     openingFloatAmount: string;
     salePrefix: string;
@@ -282,7 +278,7 @@ export default function SettingsForm({ initialValues }: Props) {
         </div>
       </Section>
 
-      <Section title="Inventory defaults" description="These defaults support low-stock warnings, expiry discipline, and how the branch wants stock rotated operationally.">
+      <Section title="Inventory defaults" description="These defaults support low-stock warnings and reorder calculations for the branch.">
         <div className="grid gap-4 md:grid-cols-2">
           <Input
             type="number"
@@ -291,38 +287,8 @@ export default function SettingsForm({ initialValues }: Props) {
             onChange={(event) => setForm((current) => ({ ...current, reorderSafetyStock: Number(event.target.value) }))}
           />
           <div className="rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-            Smart reorder suggestions use this branch default together with recent sales velocity, supplier lead time, and current stock before creating draft purchase orders.
+            Reorder suggestions use this branch default together with recent sales velocity and current stock before creating draft purchase orders.
           </div>
-          <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              checked={form.batchTrackingEnabled}
-              onChange={(event) => setForm((current) => ({ ...current, batchTrackingEnabled: event.target.checked }))}
-            />
-            Enable batch / lot tracking by default
-          </label>
-          <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              checked={form.expiryTrackingEnabled}
-              onChange={(event) => setForm((current) => ({ ...current, expiryTrackingEnabled: event.target.checked }))}
-            />
-            Enable expiry tracking by default
-          </label>
-          <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              checked={form.fefoEnabled}
-              onChange={(event) => setForm((current) => ({ ...current, fefoEnabled: event.target.checked }))}
-            />
-            Prefer FEFO rotation for expiring stock
-          </label>
-          <Input
-            type="number"
-            placeholder="Expiry alert days"
-            value={String(form.expiryAlertDays)}
-            onChange={(event) => setForm((current) => ({ ...current, expiryAlertDays: Number(event.target.value) }))}
-          />
         </div>
       </Section>
 

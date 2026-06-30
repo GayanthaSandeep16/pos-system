@@ -34,7 +34,7 @@ export default async function SupplierHistoryPage() {
           <div className="mt-2 text-3xl font-black text-stone-900">{report.totalSuppliers}</div>
         </Card>
         <Card>
-          <div className="text-sm text-stone-500">Total spend (invoiced)</div>
+          <div className="text-sm text-stone-500">Total spend (received orders)</div>
           <div className="mt-2 text-3xl font-black text-stone-900">{money(report.totalSpend, report.currencySymbol)}</div>
         </Card>
       </div>
@@ -86,7 +86,7 @@ export default async function SupplierHistoryPage() {
                           <th className="px-4 py-2.5">PO #</th>
                           <th className="px-4 py-2.5">Date</th>
                           <th className="px-4 py-2.5">Status</th>
-                          <th className="px-4 py-2.5 text-right">Invoice total</th>
+                          <th className="px-4 py-2.5 text-right">PO total</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -100,9 +100,7 @@ export default async function SupplierHistoryPage() {
                               </Badge>
                             </td>
                             <td className="px-4 py-2.5 text-right font-semibold text-stone-900">
-                              {po.invoiceTotal !== null
-                                ? money(po.invoiceTotal, report.currencySymbol)
-                                : <span className="font-normal text-stone-400">No invoice</span>}
+                              {money(po.totalAmount, report.currencySymbol)}
                             </td>
                           </tr>
                         ))}

@@ -6,19 +6,12 @@ import { logActivity } from '@/lib/activity';
 import { normalizeText } from '@/lib/inventory';
 import { prisma } from '@/lib/prisma';
 import { extractLocalProductUploadPaths, deleteLocalProductUploads } from '@/lib/product-images';
-import { ensureUnitsOfMeasure } from '@/lib/uom';
 
 function serializeProduct(product: {
   cost: { toString(): string };
   price: { toString(): string };
   createdAt: Date;
   updatedAt: Date;
-  variants: Array<{
-    priceOverride: { toString(): string } | null;
-    costOverride: { toString(): string } | null;
-    createdAt: Date;
-    updatedAt: Date;
-  }>;
   priceHistory: Array<{
     previousPrice: { toString(): string };
     newPrice: { toString(): string };
@@ -39,13 +32,6 @@ function serializeProduct(product: {
     price: product.price.toString(),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
-    variants: product.variants.map((variant) => ({
-      ...variant,
-      priceOverride: variant.priceOverride?.toString() ?? null,
-      costOverride: variant.costOverride?.toString() ?? null,
-      createdAt: variant.createdAt.toISOString(),
-      updatedAt: variant.updatedAt.toISOString()
-    })),
     priceHistory: product.priceHistory.map((entry) => ({
       ...entry,
       previousPrice: entry.previousPrice.toString(),
@@ -73,7 +59,6 @@ export async function PATCH(
 ) {
   try {
     const { shopId, userId } = await requirePermission('EDIT_PRODUCTS');
-    const units = await ensureUnitsOfMeasure(shopId);
     const { id } = await params;
     const body = await request.json();
     const parsed = productUpdateSchema.safeParse({ ...body, id });
@@ -94,10 +79,6 @@ export async function PATCH(
             name: true
           }
         },
-        baseUnitOfMeasure: true,
-        uomConversions: true,
-        attributes: { orderBy: { key: 'asc' } },
-        variants: true,
         images: {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
         }
@@ -109,7 +90,6 @@ export async function PATCH(
     }
 
     const nextName = parsed.data.name?.trim() ?? existing.name;
-    const nextBaseUnitId = parsed.data.baseUnitOfMeasureId ?? existing.baseUnitOfMeasureId;
     const nextCategoryId =
       parsed.data.categoryId === undefined
         ? existing.categoryId
@@ -120,30 +100,6 @@ export async function PATCH(
       parsed.data.barcode === undefined ? existing.barcode : normalizeText(parsed.data.barcode);
     const nextChangeNote =
       parsed.data.changeNote === undefined ? null : normalizeText(parsed.data.changeNote);
-    const nextVariants =
-      parsed.data.variants === undefined
-        ? existing.variants.map((variant) => ({
-            color: variant.color,
-            size: variant.size,
-            flavor: variant.flavor,
-            model: variant.model,
-            sku: variant.sku,
-            barcode: variant.barcode,
-            priceOverride: variant.priceOverride ? Number(variant.priceOverride) : null,
-            costOverride: variant.costOverride ? Number(variant.costOverride) : null,
-            isActive: variant.isActive
-          }))
-        : parsed.data.variants.map((variant) => ({
-            color: normalizeText(variant.color),
-            size: normalizeText(variant.size),
-            flavor: normalizeText(variant.flavor),
-            model: normalizeText(variant.model),
-            sku: normalizeText(variant.sku),
-            barcode: normalizeText(variant.barcode),
-            priceOverride: variant.priceOverride ?? null,
-            costOverride: variant.costOverride ?? null,
-            isActive: variant.isActive
-          }));
     const nextImages =
       parsed.data.images === undefined
         ? existing.images.map((image) => ({
@@ -157,19 +113,6 @@ export async function PATCH(
             sortOrder: image.sortOrder
           }));
 
-    const unitMap = new Map(units.map((unit) => [unit.id, unit]));
-    const normalizedConversions =
-      parsed.data.uomConversions === undefined
-        ? existing.uomConversions.map((conversion) => ({
-            unitOfMeasureId: conversion.unitOfMeasureId,
-            ratioToBase: conversion.ratioToBase
-          }))
-        : parsed.data.uomConversions
-            .filter((conversion) => conversion.unitOfMeasureId !== nextBaseUnitId)
-            .filter((conversion, index, array) =>
-              array.findIndex((entry) => entry.unitOfMeasureId === conversion.unitOfMeasureId) === index
-            );
-
     if (parsed.data.stockQty !== undefined && parsed.data.stockQty !== Number(existing.stockQty)) {
       return NextResponse.json(
         { error: 'Change stock using inventory adjustments or purchases instead.' },
@@ -177,36 +120,7 @@ export async function PATCH(
       );
     }
 
-    if (!nextBaseUnitId || !unitMap.has(nextBaseUnitId)) {
-      return NextResponse.json({ error: 'Selected base unit was not found.' }, { status: 404 });
-    }
-
-    for (const conversion of normalizedConversions) {
-      if (!unitMap.has(conversion.unitOfMeasureId)) {
-        return NextResponse.json({ error: 'One or more selected units were not found.' }, { status: 404 });
-      }
-    }
-
-    const variantSkus = nextVariants.map((variant) => variant.sku).filter(Boolean) as string[];
-    const variantBarcodes = nextVariants.map((variant) => variant.barcode).filter(Boolean) as string[];
-
-    if (new Set(variantSkus.map((value) => value.toLowerCase())).size !== variantSkus.length) {
-      return NextResponse.json({ error: 'Variant SKUs must be unique.' }, { status: 409 });
-    }
-
-    if (new Set(variantBarcodes).size !== variantBarcodes.length) {
-      return NextResponse.json({ error: 'Variant barcodes must be unique.' }, { status: 409 });
-    }
-
-    if (nextSku && variantSkus.some((value) => value.toLowerCase() === nextSku.toLowerCase())) {
-      return NextResponse.json({ error: 'Base product SKU conflicts with a variant SKU.' }, { status: 409 });
-    }
-
-    if (nextBarcode && variantBarcodes.includes(nextBarcode)) {
-      return NextResponse.json({ error: 'Base product barcode conflicts with a variant barcode.' }, { status: 409 });
-    }
-
-    const [category, duplicateByName, duplicateBySku, duplicateByBarcode, duplicateVariantSku, duplicateVariantBarcode, productSkuConflictWithVariant, productBarcodeConflictWithVariant] = await Promise.all([
+    const [category, duplicateByName, duplicateBySku, duplicateByBarcode] = await Promise.all([
       nextCategoryId
         ? prisma.category.findFirst({
             where: { id: nextCategoryId, shopId, isActive: true },
@@ -235,50 +149,6 @@ export async function PATCH(
             where: { shopId, id: { not: id }, barcode: nextBarcode },
             select: { id: true }
           })
-        : Promise.resolve(null),
-      variantSkus.length
-        ? prisma.productVariant.findFirst({
-            where: {
-              sku: { in: variantSkus },
-              product: {
-                shopId,
-                id: { not: id }
-              }
-            },
-            select: { id: true }
-          })
-        : Promise.resolve(null),
-      variantBarcodes.length
-        ? prisma.productVariant.findFirst({
-            where: {
-              barcode: { in: variantBarcodes },
-              product: {
-                shopId,
-                id: { not: id }
-              }
-            },
-            select: { id: true }
-          })
-        : Promise.resolve(null),
-      variantSkus.length
-        ? prisma.product.findFirst({
-            where: {
-              shopId,
-              id: { not: id },
-              sku: { in: variantSkus }
-            },
-            select: { id: true }
-          })
-        : Promise.resolve(null),
-      variantBarcodes.length
-        ? prisma.product.findFirst({
-            where: {
-              shopId,
-              id: { not: id },
-              barcode: { in: variantBarcodes }
-            },
-            select: { id: true }
-          })
         : Promise.resolve(null)
     ]);
 
@@ -299,14 +169,6 @@ export async function PATCH(
 
     if (duplicateByBarcode) {
       return NextResponse.json({ error: 'A product with this barcode already exists.' }, { status: 409 });
-    }
-
-    if (duplicateVariantSku || productSkuConflictWithVariant) {
-      return NextResponse.json({ error: 'A variant SKU already exists in this shop.' }, { status: 409 });
-    }
-
-    if (duplicateVariantBarcode || productBarcodeConflictWithVariant) {
-      return NextResponse.json({ error: 'A variant barcode already exists in this shop.' }, { status: 409 });
     }
 
     const priceChanged =
@@ -379,7 +241,6 @@ export async function PATCH(
         where: { id },
         data: {
           categoryId: nextCategoryId,
-          baseUnitOfMeasureId: nextBaseUnitId,
           sku: nextSku,
           barcode: nextBarcode,
           name: nextName,
@@ -392,29 +253,6 @@ export async function PATCH(
           reorderPoint: parsed.data.reorderPoint ?? existing.reorderPoint,
           location: parsed.data.location === undefined ? existing.location : normalizeText(parsed.data.location),
           rackNumber: parsed.data.rackNumber === undefined ? existing.rackNumber : normalizeText(parsed.data.rackNumber),
-          trackBatches: parsed.data.trackBatches ?? existing.trackBatches,
-          trackExpiry: parsed.data.trackExpiry ?? existing.trackExpiry,
-          uomConversions: {
-            deleteMany: {},
-            create: normalizedConversions.map((conversion) => ({
-              unitOfMeasureId: conversion.unitOfMeasureId,
-              ratioToBase: conversion.ratioToBase
-            }))
-          },
-          variants: {
-            deleteMany: {},
-            create: nextVariants.map((variant) => ({
-              color: variant.color,
-              size: variant.size,
-              flavor: variant.flavor,
-              model: variant.model,
-              sku: variant.sku,
-              barcode: variant.barcode,
-              priceOverride: variant.priceOverride,
-              costOverride: variant.costOverride,
-              isActive: variant.isActive
-            }))
-          },
           images: {
             deleteMany: {},
             create: nextImages.map((image) => ({
@@ -423,13 +261,6 @@ export async function PATCH(
               sortOrder: image.sortOrder
             }))
           },
-          attributes: parsed.data.attributes !== undefined ? {
-            deleteMany: {},
-            create: parsed.data.attributes.map((attr) => ({
-              key: attr.key.trim().toLowerCase(),
-              value: attr.value.trim()
-            }))
-          } : undefined,
           isActive: parsed.data.isActive ?? existing.isActive
         },
         include: {
@@ -438,19 +269,6 @@ export async function PATCH(
               id: true,
               name: true
             }
-          },
-          baseUnitOfMeasure: true,
-          attributes: { orderBy: { key: 'asc' } },
-          uomConversions: {
-            include: {
-              unitOfMeasure: true
-            },
-            orderBy: {
-              ratioToBase: 'asc'
-            }
-          },
-          variants: {
-            orderBy: { createdAt: 'asc' }
           },
           images: {
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
@@ -495,13 +313,9 @@ export async function PATCH(
         metadata: {
           previousName: existing.name,
           isActive: product.isActive,
-          baseUnit: product.baseUnitOfMeasure?.code ?? null,
-          variantCount: product.variants.length,
           imageCount: product.images.length,
           priceChanged,
-          costChanged,
-          trackBatches: product.trackBatches,
-          trackExpiry: product.trackExpiry
+          costChanged
         }
       });
 

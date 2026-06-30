@@ -22,6 +22,5 @@ describe('lib/business-labels', () => {
 
   it('returns inventory movement labels for operational history', () => {
     expect(getInventoryMovementTypeLabel('PURCHASE_RECEIVED')).toBe('Purchase received');
-    expect(getInventoryMovementTypeLabel('TRANSFER_IN')).toBe('Branch transfer received');
   });
 });

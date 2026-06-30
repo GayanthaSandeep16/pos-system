@@ -9,13 +9,11 @@ import Input from '@/components/ui/Input';
 import { dateTime, money, shortDate } from '@/lib/format';
 import {
   bucketReceivableAmount,
-  calculateCustomerLoyaltyBalance,
   createAgingBucketTotals,
   customerCreditStatusTone,
   customerTypeTone,
   getCustomerCreditStatusLabel,
   getCustomerDisplayName,
-  getCustomerLoyaltyTypeLabel,
   getCustomerTypeLabel,
   normalizeCustomerCreditStatus
 } from '@/lib/customers';
@@ -27,15 +25,6 @@ type CustomerSale = {
   paymentMethod: string;
   isCreditSale: boolean;
   totalAmount: string;
-  createdAt: string;
-};
-
-type LoyaltyEntry = {
-  id: string;
-  type: string;
-  points: number;
-  balanceAfter: number;
-  note: string | null;
   createdAt: string;
 };
 
@@ -87,7 +76,6 @@ export type CustomerRecord = {
   createdAt: string;
   updatedAt: string;
   sales: CustomerSale[];
-  loyaltyLedger: LoyaltyEntry[];
   creditLedgers: CreditLedger[];
 };
 
@@ -177,8 +165,6 @@ function getCustomerStats(customer: CustomerRecord) {
     purchaseCount: customer.sales.length,
     lastPurchaseAt: customer.sales[0]?.createdAt ?? null,
     totalSpend: customer.sales.reduce((sum, sale) => sum + Number(sale.totalAmount), 0),
-    loyaltyBalance:
-      customer.loyaltyLedger[0]?.balanceAfter ?? calculateCustomerLoyaltyBalance(customer.loyaltyLedger),
     receivableBalance: customer.creditLedgers.reduce((sum, ledger) => sum + Number(ledger.balance), 0)
   };
 }
@@ -424,7 +410,6 @@ export default function CustomerDirectoryManager({
                     </div>
                     <div className="grid grid-cols-2 gap-3 text-sm lg:min-w-[280px]">
                       <div><div className="text-xs uppercase tracking-[0.14em] text-stone-400">Spend</div><div className="font-semibold text-stone-900">{money(stats.totalSpend, currencySymbol)}</div></div>
-                      <div><div className="text-xs uppercase tracking-[0.14em] text-stone-400">Points</div><div className="font-semibold text-stone-900">{stats.loyaltyBalance}</div></div>
                       <div><div className="text-xs uppercase tracking-[0.14em] text-stone-400">Last purchase</div><div className="font-semibold text-stone-900">{stats.lastPurchaseAt ? shortDate(stats.lastPurchaseAt) : 'No sales yet'}</div></div>
                       <div><div className="text-xs uppercase tracking-[0.14em] text-stone-400">Receivables</div><div className="font-semibold text-stone-900">{money(stats.receivableBalance, currencySymbol)}</div></div>
                     </div>
@@ -463,7 +448,7 @@ export default function CustomerDirectoryManager({
             </div>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid gap-6 xl:grid-cols-2">
             <div>
               <div className="mb-3 text-sm font-semibold text-stone-900">Recent sales</div>
               <div className="space-y-3">
@@ -481,27 +466,6 @@ export default function CustomerDirectoryManager({
                     </div>
                   </div>
                 )) : <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-sm text-stone-500">No completed sales yet.</div>}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-3 text-sm font-semibold text-stone-900">Loyalty ledger</div>
-              <div className="space-y-3">
-                {selectedCustomer.loyaltyLedger.length ? selectedCustomer.loyaltyLedger.slice(0, 16).map((entry) => (
-                  <div key={entry.id} className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-semibold text-stone-900">{getCustomerLoyaltyTypeLabel(entry.type)}</div>
-                        <div className="text-xs text-stone-500">{dateTime(entry.createdAt)}</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-stone-900">{entry.type === 'REDEEMED' ? '-' : '+'}{entry.points} pts</div>
-                        <div className="text-xs text-stone-500">Balance {entry.balanceAfter}</div>
-                      </div>
-                    </div>
-                    {entry.note ? <div className="mt-2 text-sm text-stone-600">{entry.note}</div> : null}
-                  </div>
-                )) : <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-sm text-stone-500">No loyalty activity yet.</div>}
               </div>
             </div>
 

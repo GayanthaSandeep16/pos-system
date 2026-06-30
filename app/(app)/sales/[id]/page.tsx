@@ -107,11 +107,6 @@ export default async function SaleDetailPage({
             <div>Notes: <span className="font-semibold text-stone-900">{sale.notes ?? 'N/A'}</span></div>
             <div>Status: <span className="font-semibold text-stone-900">{getSaleStatusLabel(sale.status)}</span></div>
             <div>Credit sale: <span className="font-semibold text-stone-900">{sale.isCreditSale ? 'Yes' : 'No'}</span></div>
-            {sale.loyaltyPointsEarned > 0 || sale.loyaltyPointsRedeemed > 0 ? (
-              <div>
-                Loyalty: <span className="font-semibold text-stone-900">+{sale.loyaltyPointsEarned} earned / -{sale.loyaltyPointsRedeemed} redeemed</span>
-              </div>
-            ) : null}
             {sale.customerCreditLedger ? (
               <>
                 <div>Due date: <span className="font-semibold text-stone-900">{dateTime(sale.customerCreditLedger.dueDate)}</span></div>

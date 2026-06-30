@@ -14,12 +14,10 @@ import {
 } from '@/lib/purchase-operations';
 import { prisma } from '@/lib/prisma';
 import { serializePurchase } from '@/lib/purchases';
-import { ensureUnitsOfMeasure } from '@/lib/uom';
 
 export async function GET() {
   try {
     const { shopId } = await requireRole('MANAGER');
-    await ensureUnitsOfMeasure(shopId);
 
     const purchases = await prisma.purchaseOrder.findMany({
       where: { shopId },
@@ -38,7 +36,6 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { shopId, userId } = await requireRole('MANAGER');
-    await ensureUnitsOfMeasure(shopId);
     const body = await request.json();
     const parsed = purchaseSchema.safeParse(body);
 
@@ -50,7 +47,7 @@ export async function POST(request: Request) {
     }
 
     const items = collapsePurchaseItems(parsed.data.items);
-    const [settings, supplier, products, units] = await Promise.all([
+    const [settings, supplier, products] = await Promise.all([
       prisma.shopSetting.findUnique({ where: { shopId } }),
       prisma.supplier.findFirst({
         where: {
@@ -64,21 +61,7 @@ export async function POST(request: Request) {
           shopId,
           id: { in: items.map((item) => item.productId) }
         },
-        include: {
-          baseUnitOfMeasure: true,
-          uomConversions: {
-            include: {
-              unitOfMeasure: true
-            }
-          }
-        }
-      }),
-      prisma.unitOfMeasure.findMany({
-        where: {
-          shopId,
-          id: { in: items.map((item) => item.unitOfMeasureId) },
-          isActive: true
-        }
+        select: { id: true, name: true }
       })
     ]);
 
@@ -90,7 +73,6 @@ export async function POST(request: Request) {
     }
 
     const productMap = new Map(products.map((product) => [product.id, product]));
-    const unitMap = new Map(units.map((unit) => [unit.id, unit]));
 
     for (const item of items) {
       const product = productMap.get(item.productId);
@@ -98,26 +80,6 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: 'One or more selected products were not found.' },
           { status: 404 }
-        );
-      }
-
-      const unit = unitMap.get(item.unitOfMeasureId);
-      if (!unit) {
-        return NextResponse.json(
-          { error: 'One or more selected purchase units were not found.' },
-          { status: 404 }
-        );
-      }
-
-      const ratioToBase =
-        product.baseUnitOfMeasureId === item.unitOfMeasureId
-          ? 1
-          : product.uomConversions.find((conversion) => conversion.unitOfMeasureId === item.unitOfMeasureId)?.ratioToBase;
-
-      if (!ratioToBase || Number(ratioToBase) <= 0) {
-        return NextResponse.json(
-          { error: `No valid conversion exists for ${product.name} and the selected unit.` },
-          { status: 400 }
         );
       }
     }
@@ -145,17 +107,8 @@ export async function POST(request: Request) {
           items: {
             create: items.map((item) => ({
               productId: item.productId,
-              unitOfMeasureId: item.unitOfMeasureId,
-              unitCode: unitMap.get(item.unitOfMeasureId)!.code,
-              unitName: unitMap.get(item.unitOfMeasureId)!.name,
               productName: productMap.get(item.productId)!.name,
               qty: item.qty,
-              ratioToBase:
-                productMap.get(item.productId)!.baseUnitOfMeasureId === item.unitOfMeasureId
-                  ? 1
-                  : productMap
-                      .get(item.productId)!
-                      .uomConversions.find((conversion) => conversion.unitOfMeasureId === item.unitOfMeasureId)!.ratioToBase,
               receivedBaseQty: 0,
               unitCost: item.unitCost,
               lineTotal: roundCurrency(item.qty * item.unitCost)

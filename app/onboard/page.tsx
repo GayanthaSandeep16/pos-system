@@ -234,23 +234,12 @@ export default function OnboardPage() {
                 </div>
               </div>
 
-              <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="rounded-[24px] border border-stone-200 bg-stone-50 px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Inventory defaults</div>
-                  <div className="mt-3 space-y-2 text-sm text-stone-600">
-                    <div>Batch tracking: <span className="font-semibold text-stone-900">{selectedShopType.batchTrackingEnabled ? 'Enabled' : 'Optional'}</span></div>
-                    <div>Expiry tracking: <span className="font-semibold text-stone-900">{selectedShopType.expiryTrackingEnabled ? 'Enabled' : 'Optional'}</span></div>
-                    <div>FEFO display: <span className="font-semibold text-stone-900">{selectedShopType.fefoEnabled ? 'Emphasized' : 'Available'}</span></div>
-                    <div>Expiry alerts: <span className="font-semibold text-stone-900">{selectedShopType.expiryAlertDays} day(s)</span></div>
-                  </div>
-                </div>
-                <div className="rounded-[24px] border border-stone-200 bg-stone-50 px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Starter guidance</div>
-                  <div className="mt-3 space-y-2 text-sm text-stone-600">
-                    {selectedShopType.hints.map((hint) => (
-                      <div key={hint}>{hint}</div>
-                    ))}
-                  </div>
+              <div className="rounded-[24px] border border-stone-200 bg-stone-50 px-5 py-4">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Starter guidance</div>
+                <div className="mt-3 space-y-2 text-sm text-stone-600">
+                  {selectedShopType.hints.map((hint) => (
+                    <div key={hint}>{hint}</div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -410,9 +399,6 @@ export default function OnboardPage() {
           {step === 4 ? (
             <div>
               <div className="mb-3 text-lg font-black text-stone-900">Starter products</div>
-              <div className="mb-4 rounded-[22px] border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-                Shop type defaults: batch tracking <span className="font-semibold text-stone-900">{selectedShopType.batchTrackingEnabled ? 'enabled' : 'optional'}</span>, expiry tracking <span className="font-semibold text-stone-900">{selectedShopType.expiryTrackingEnabled ? 'enabled' : 'optional'}</span>.
-              </div>
               <div className="space-y-3">
                 {products.map((item, index) => (
                   <div key={`${item.name}-${index}`} className="rounded-[24px] border border-stone-200 bg-stone-50/70 p-4">
@@ -428,24 +414,6 @@ export default function OnboardPage() {
                         <Input type="number" placeholder="Reorder level" value={item.reorderPoint} onChange={(event) => setProducts((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, reorderPoint: event.target.value } : entry))} />
                         <Button type="button" variant="secondary" onClick={() => setProducts((current) => current.filter((_, entryIndex) => entryIndex !== index))}>Remove</Button>
                       </div>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-6 text-sm text-stone-600">
-                      <label className="inline-flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={item.trackBatches}
-                          onChange={(event) => setProducts((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, trackBatches: event.target.checked, trackExpiry: event.target.checked ? entry.trackExpiry : false } : entry))}
-                        />
-                        Track batches
-                      </label>
-                      <label className="inline-flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={item.trackExpiry}
-                          onChange={(event) => setProducts((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, trackExpiry: event.target.checked, trackBatches: event.target.checked ? true : entry.trackBatches } : entry))}
-                        />
-                        Track expiry
-                      </label>
                     </div>
                   </div>
                 ))}
@@ -465,9 +433,7 @@ export default function OnboardPage() {
                       cost: '0',
                       price: '0',
                       stockQty: '0',
-                      reorderPoint: String(selectedShopType.lowStockThreshold),
-                      trackBatches: selectedShopType.batchTrackingEnabled,
-                      trackExpiry: selectedShopType.expiryTrackingEnabled
+                      reorderPoint: String(selectedShopType.lowStockThreshold)
                     }
                   ])
                 }

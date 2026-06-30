@@ -97,7 +97,6 @@ export default async function PrintQuotePage({
                 <tr key={item.id}>
                   <td className="px-4 py-3">
                     <div className="font-semibold text-stone-900">{item.productName}</div>
-                    <div className="text-xs text-stone-500">{item.variantLabel ?? 'Base item'}</div>
                   </td>
                   <td className="px-4 py-3 text-right text-stone-700">{Number(item.qty)}</td>
                   <td className="px-4 py-3 text-right text-stone-700">{money(Number(item.unitPrice), currencySymbol)}</td>

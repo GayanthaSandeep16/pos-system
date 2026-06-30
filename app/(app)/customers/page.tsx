@@ -21,7 +21,7 @@ export default async function CustomersPage() {
     <div className="space-y-6">
       <AppHeader
         title="Customers"
-        subtitle="Manage customer records, purchase history, loyalty balances, and open receivables from one operational workspace."
+        subtitle="Manage customer records, purchase history, and open receivables from one operational workspace."
       />
       <CustomerDirectoryManager
         customers={customers.map((customer) => serializeCustomer(customer)) as unknown as CustomerRecord[]}

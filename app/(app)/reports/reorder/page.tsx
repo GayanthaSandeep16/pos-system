@@ -51,7 +51,6 @@ export default async function ReorderReportPage() {
                     <th className="px-4 py-3.5 text-right">On hand</th>
                     <th className="px-4 py-3.5 text-right">Reorder at</th>
                     <th className="px-4 py-3.5 text-right">Suggest order</th>
-                    <th className="px-4 py-3.5">Unit</th>
                     <th className="px-4 py-3.5">Primary supplier</th>
                     <th className="px-4 py-3.5">Last cost</th>
                     <th className="px-4 py-3.5">Status</th>
@@ -67,7 +66,6 @@ export default async function ReorderReportPage() {
                       <td className="px-4 py-3 text-right font-semibold text-emerald-700">
                         {row.suggestedOrderQty > 0 ? row.suggestedOrderQty : '—'}
                       </td>
-                      <td className="px-4 py-3 text-stone-500">{row.unitName}</td>
                       <td className="px-4 py-3 text-stone-600">
                         {row.primarySupplier ?? <span className="text-stone-400">None recorded</span>}
                       </td>

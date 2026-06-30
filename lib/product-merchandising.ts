@@ -1,23 +1,3 @@
-type VariantShape = {
-  color?: string | null;
-  size?: string | null;
-  flavor?: string | null;
-  model?: string | null;
-};
-
-export function buildVariantLabel(variant: VariantShape) {
-  const parts = [variant.color, variant.size, variant.flavor, variant.model]
-    .map((value) => value?.trim())
-    .filter(Boolean) as string[];
-
-  return parts.join(' / ');
-}
-
-export function getVariantDisplayName(productName: string, variant: VariantShape) {
-  const label = buildVariantLabel(variant);
-  return label ? `${productName} - ${label}` : productName;
-}
-
 export function getMarginSummary(price: number, cost: number) {
   if (price <= 0) {
     return {

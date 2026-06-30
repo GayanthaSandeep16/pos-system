@@ -1,8 +1,6 @@
 import {
-  PayableStatus,
   CashSessionStatus,
   CustomerCreditStatus,
-  CustomerLoyaltyLedgerType,
   CustomerType,
   DocumentSequenceType,
   PrismaClient,
@@ -17,7 +15,6 @@ import {
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { INVENTORY_REASON_PRESETS } from '../lib/shop-config';
-import { DEFAULT_UNITS_OF_MEASURE } from '../lib/uom';
 
 const prisma = new PrismaClient();
 
@@ -114,14 +111,9 @@ async function main() {
       lowStockThreshold: 10,
       openingFloatRequired: true,
       openingFloatAmount: 500,
-      batchTrackingEnabled: false,
-      expiryTrackingEnabled: false,
-      fefoEnabled: false,
-      expiryAlertDays: 30,
       salePrefix: 'SAL',
       receiptPrefix: 'RCP',
-      purchasePrefix: 'PO',
-      loyaltyEnabled: false
+      purchasePrefix: 'PO'
     }
   });
 
@@ -133,29 +125,6 @@ async function main() {
       isActive: true
     }))
   });
-
-  await prisma.unitOfMeasure.createMany({
-    data: DEFAULT_UNITS_OF_MEASURE.map((unit) => ({
-      shopId: shop.id,
-      code: unit.code,
-      name: unit.name,
-      isBase: unit.isBase,
-      isActive: true
-    }))
-  });
-
-  const units = await prisma.unitOfMeasure.findMany({
-    where: { shopId: shop.id }
-  });
-  const pieceUnit = units.find((unit) => unit.code === 'PIECE')!;
-  const boxUnit = units.find((unit) => unit.code === 'BOX')!;
-  const cartonUnit = units.find((unit) => unit.code === 'CARTON')!;
-  const packUnit = units.find((unit) => unit.code === 'PACK')!;
-  const rollUnit = units.find((unit) => unit.code === 'ROLL')!;
-  const kilogramUnit = units.find((unit) => unit.code === 'KILOGRAM')!;
-  const gramUnit = units.find((unit) => unit.code === 'GRAM')!;
-  const meterUnit = units.find((unit) => unit.code === 'METER')!;
-  const millimeterUnit = units.find((unit) => unit.code === 'MILLIMETER')!;
 
   for (const [userId, role] of [
     [owner.id, ShopRole.ADMIN],
@@ -209,14 +178,9 @@ async function main() {
       lowStockThreshold: 8,
       openingFloatRequired: true,
       openingFloatAmount: 300,
-      batchTrackingEnabled: false,
-      expiryTrackingEnabled: false,
-      fefoEnabled: false,
-      expiryAlertDays: 30,
       salePrefix: 'SAL',
       receiptPrefix: 'RCP',
-      purchasePrefix: 'PO',
-      loyaltyEnabled: false
+      purchasePrefix: 'PO'
     }
   });
 
@@ -225,16 +189,6 @@ async function main() {
       shopId: branchShop.id,
       code: reason.code,
       label: reason.label,
-      isActive: true
-    }))
-  });
-
-  await prisma.unitOfMeasure.createMany({
-    data: DEFAULT_UNITS_OF_MEASURE.map((unit) => ({
-      shopId: branchShop.id,
-      code: unit.code,
-      name: unit.name,
-      isBase: unit.isBase,
       isActive: true
     }))
   });
@@ -351,47 +305,47 @@ async function main() {
   // All others use PIECE
   const productData = [
     // Power Tools
-    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-001', barcode: '480200100001', name: 'Rotary Drill 13mm', description: 'Variable-speed rotary drill, 13mm keyless chuck', cost: 1800, price: 2800, stockQty: 15, reorderPoint: 5 },
-    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-002', barcode: '480200100002', name: 'Angle Grinder 4"', description: '4-inch angle grinder 850W', cost: 950, price: 1650, stockQty: 12, reorderPoint: 5 },
-    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-003', barcode: '480200100003', name: 'Orbital Sander', description: 'Random orbital sander 150mm pad', cost: 780, price: 1200, stockQty: 8, reorderPoint: 3 },
-    { categoryId: powerTools.id, baseUnitId: pieceUnit.id, sku: 'PTL-004', barcode: '480200100004', name: 'Jigsaw 500W', description: 'Variable-speed jigsaw, 500W motor', cost: 1200, price: 1950, stockQty: 6, reorderPoint: 3 },
+    { categoryId: powerTools.id, sku: 'PTL-001', barcode: '480200100001', name: 'Rotary Drill 13mm', description: 'Variable-speed rotary drill, 13mm keyless chuck', cost: 1800, price: 2800, stockQty: 15, reorderPoint: 5 },
+    { categoryId: powerTools.id, sku: 'PTL-002', barcode: '480200100002', name: 'Angle Grinder 4"', description: '4-inch angle grinder 850W', cost: 950, price: 1650, stockQty: 12, reorderPoint: 5 },
+    { categoryId: powerTools.id, sku: 'PTL-003', barcode: '480200100003', name: 'Orbital Sander', description: 'Random orbital sander 150mm pad', cost: 780, price: 1200, stockQty: 8, reorderPoint: 3 },
+    { categoryId: powerTools.id, sku: 'PTL-004', barcode: '480200100004', name: 'Jigsaw 500W', description: 'Variable-speed jigsaw, 500W motor', cost: 1200, price: 1950, stockQty: 6, reorderPoint: 3 },
 
     // Hand Tools
-    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-001', barcode: '480200100005', name: 'Claw Hammer 16oz', description: 'Fiberglass handle claw hammer', cost: 185, price: 320, stockQty: 30, reorderPoint: 10 },
-    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-002', barcode: '480200100006', name: 'Adjustable Wrench 12"', description: 'Chrome-plated adjustable wrench 12 inch', cost: 150, price: 280, stockQty: 25, reorderPoint: 10 },
-    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-003', barcode: '480200100007', name: 'Screwdriver Set 6pc', description: 'Magnetic tip screwdriver set, flat & Phillips', cost: 280, price: 450, stockQty: 20, reorderPoint: 8 },
-    { categoryId: handTools.id, baseUnitId: pieceUnit.id, sku: 'HTL-004', barcode: '480200100008', name: 'Steel Tape Measure 5m', description: 'Locking steel tape measure 5m/16ft', cost: 95, price: 175, stockQty: 40, reorderPoint: 12 },
+    { categoryId: handTools.id, sku: 'HTL-001', barcode: '480200100005', name: 'Claw Hammer 16oz', description: 'Fiberglass handle claw hammer', cost: 185, price: 320, stockQty: 30, reorderPoint: 10 },
+    { categoryId: handTools.id, sku: 'HTL-002', barcode: '480200100006', name: 'Adjustable Wrench 12"', description: 'Chrome-plated adjustable wrench 12 inch', cost: 150, price: 280, stockQty: 25, reorderPoint: 10 },
+    { categoryId: handTools.id, sku: 'HTL-003', barcode: '480200100007', name: 'Screwdriver Set 6pc', description: 'Magnetic tip screwdriver set, flat & Phillips', cost: 280, price: 450, stockQty: 20, reorderPoint: 8 },
+    { categoryId: handTools.id, sku: 'HTL-004', barcode: '480200100008', name: 'Steel Tape Measure 5m', description: 'Locking steel tape measure 5m/16ft', cost: 95, price: 175, stockQty: 40, reorderPoint: 12 },
 
     // Plumbing
-    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-001', barcode: '480200100009', name: 'PVC Pipe 1/2" x 3m', description: 'PVC pressure pipe, 1/2 inch diameter, 3 meter length', cost: 48, price: 85, stockQty: 120, reorderPoint: 30 },
-    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-002', barcode: '480200100010', name: 'Ball Valve 1/2" Brass', description: 'Full-bore brass ball valve, 1/2 inch BSP', cost: 85, price: 145, stockQty: 50, reorderPoint: 15 },
-    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-003', barcode: '480200100011', name: 'Teflon Tape 12m', description: 'PTFE thread seal tape 12 meter roll', cost: 12, price: 25, stockQty: 100, reorderPoint: 30 },
-    { categoryId: plumbing.id, baseUnitId: pieceUnit.id, sku: 'PLM-004', barcode: '480200100012', name: 'PVC Elbow 1/2" 90°', description: 'PVC pressure elbow 90 degree, 1/2 inch', cost: 8, price: 18, stockQty: 200, reorderPoint: 50 },
+    { categoryId: plumbing.id, sku: 'PLM-001', barcode: '480200100009', name: 'PVC Pipe 1/2" x 3m', description: 'PVC pressure pipe, 1/2 inch diameter, 3 meter length', cost: 48, price: 85, stockQty: 120, reorderPoint: 30 },
+    { categoryId: plumbing.id, sku: 'PLM-002', barcode: '480200100010', name: 'Ball Valve 1/2" Brass', description: 'Full-bore brass ball valve, 1/2 inch BSP', cost: 85, price: 145, stockQty: 50, reorderPoint: 15 },
+    { categoryId: plumbing.id, sku: 'PLM-003', barcode: '480200100011', name: 'Teflon Tape 12m', description: 'PTFE thread seal tape 12 meter roll', cost: 12, price: 25, stockQty: 100, reorderPoint: 30 },
+    { categoryId: plumbing.id, sku: 'PLM-004', barcode: '480200100012', name: 'PVC Elbow 1/2" 90°', description: 'PVC pressure elbow 90 degree, 1/2 inch', cost: 8, price: 18, stockQty: 200, reorderPoint: 50 },
 
     // Electrical
-    { categoryId: electrical.id, baseUnitId: millimeterUnit.id, sku: 'ELC-001', barcode: '480200100013', name: 'Electrical Wire 2.0mm THHN', description: 'THHN solid copper wire 2.0mm, sold per meter (base: mm)', cost: 0.014, price: 0.018, stockQty: 300000, reorderPoint: 50000 },
-    { categoryId: electrical.id, baseUnitId: pieceUnit.id, sku: 'ELC-002', barcode: '480200100014', name: 'Junction Box 4x4"', description: 'Metal junction box 4x4 inch with knockouts', cost: 22, price: 45, stockQty: 80, reorderPoint: 25 },
-    { categoryId: electrical.id, baseUnitId: pieceUnit.id, sku: 'ELC-003', barcode: '480200100015', name: 'Circuit Breaker 20A', description: '20-ampere molded case circuit breaker', cost: 240, price: 380, stockQty: 20, reorderPoint: 8 },
+    { categoryId: electrical.id, sku: 'ELC-001', barcode: '480200100013', name: 'Electrical Wire 2.0mm THHN', description: 'THHN solid copper wire 2.0mm', cost: 18, price: 30, stockQty: 300, reorderPoint: 50 },
+    { categoryId: electrical.id, sku: 'ELC-002', barcode: '480200100014', name: 'Junction Box 4x4"', description: 'Metal junction box 4x4 inch with knockouts', cost: 22, price: 45, stockQty: 80, reorderPoint: 25 },
+    { categoryId: electrical.id, sku: 'ELC-003', barcode: '480200100015', name: 'Circuit Breaker 20A', description: '20-ampere molded case circuit breaker', cost: 240, price: 380, stockQty: 20, reorderPoint: 8 },
 
     // Fasteners
-    { categoryId: fasteners.id, baseUnitId: gramUnit.id, sku: 'FST-001', barcode: '480200100016', name: 'Common Wire Nails 2"', description: 'Bright steel common nails 2 inch, sold per kg (base: gram)', cost: 0.045, price: 0.065, stockQty: 50000, reorderPoint: 5000 },
-    { categoryId: fasteners.id, baseUnitId: pieceUnit.id, sku: 'FST-002', barcode: '480200100017', name: 'Concrete Screw Bolt M8x80', description: 'Hex head concrete screw anchor M8x80mm', cost: 6, price: 12, stockQty: 500, reorderPoint: 100 },
-    { categoryId: fasteners.id, baseUnitId: pieceUnit.id, sku: 'FST-003', barcode: '480200100018', name: 'Epoxy Anchor 380ml', description: 'Epoxy resin anchor injectable 380ml cartridge', cost: 320, price: 480, stockQty: 25, reorderPoint: 8 },
+    { categoryId: fasteners.id, sku: 'FST-001', barcode: '480200100016', name: 'Common Wire Nails 2" (1kg)', description: 'Bright steel common nails 2 inch, 1kg pack', cost: 45, price: 65, stockQty: 50, reorderPoint: 10 },
+    { categoryId: fasteners.id, sku: 'FST-002', barcode: '480200100017', name: 'Concrete Screw Bolt M8x80', description: 'Hex head concrete screw anchor M8x80mm', cost: 6, price: 12, stockQty: 500, reorderPoint: 100 },
+    { categoryId: fasteners.id, sku: 'FST-003', barcode: '480200100018', name: 'Epoxy Anchor 380ml', description: 'Epoxy resin anchor injectable 380ml cartridge', cost: 320, price: 480, stockQty: 25, reorderPoint: 8 },
 
     // Paint
-    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-001', barcode: '480200100019', name: 'Flat Latex Paint White 4L', description: 'Premium flat latex paint, white, 4 liter pail', cost: 420, price: 680, stockQty: 36, reorderPoint: 12 },
-    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-002', barcode: '480200100020', name: 'Epoxy Floor Paint Gray 4L', description: 'Two-part epoxy floor coating, gray, 4 liter kit', cost: 680, price: 1050, stockQty: 18, reorderPoint: 6 },
-    { categoryId: paint.id, baseUnitId: pieceUnit.id, sku: 'PNT-003', barcode: '480200100021', name: 'Paint Roller Set 9"', description: 'Paint roller frame + 2 sleeves + tray, 9 inch', cost: 115, price: 185, stockQty: 30, reorderPoint: 10 },
+    { categoryId: paint.id, sku: 'PNT-001', barcode: '480200100019', name: 'Flat Latex Paint White 4L', description: 'Premium flat latex paint, white, 4 liter pail', cost: 420, price: 680, stockQty: 36, reorderPoint: 12 },
+    { categoryId: paint.id, sku: 'PNT-002', barcode: '480200100020', name: 'Epoxy Floor Paint Gray 4L', description: 'Two-part epoxy floor coating, gray, 4 liter kit', cost: 680, price: 1050, stockQty: 18, reorderPoint: 6 },
+    { categoryId: paint.id, sku: 'PNT-003', barcode: '480200100021', name: 'Paint Roller Set 9"', description: 'Paint roller frame + 2 sleeves + tray, 9 inch', cost: 115, price: 185, stockQty: 30, reorderPoint: 10 },
 
     // Building Materials
-    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-001', barcode: '480200100022', name: 'Portland Cement 40kg', description: 'Ordinary Portland cement Type I, 40 kg bag', cost: 180, price: 290, stockQty: 80, reorderPoint: 20 },
-    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-002', barcode: '480200100023', name: 'Red Fired Brick', description: 'Standard red fired clay brick, per piece', cost: 7, price: 12, stockQty: 2000, reorderPoint: 300 },
-    { categoryId: buildingMaterials.id, baseUnitId: pieceUnit.id, sku: 'BLD-003', barcode: '480200100024', name: 'Steel Rebar 10mm x 6m', description: 'Deformed steel rebar 10mm diameter, 6 meter length', cost: 185, price: 290, stockQty: 60, reorderPoint: 15 },
+    { categoryId: buildingMaterials.id, sku: 'BLD-001', barcode: '480200100022', name: 'Portland Cement 40kg', description: 'Ordinary Portland cement Type I, 40 kg bag', cost: 180, price: 290, stockQty: 80, reorderPoint: 20 },
+    { categoryId: buildingMaterials.id, sku: 'BLD-002', barcode: '480200100023', name: 'Red Fired Brick', description: 'Standard red fired clay brick, per piece', cost: 7, price: 12, stockQty: 2000, reorderPoint: 300 },
+    { categoryId: buildingMaterials.id, sku: 'BLD-003', barcode: '480200100024', name: 'Steel Rebar 10mm x 6m', description: 'Deformed steel rebar 10mm diameter, 6 meter length', cost: 185, price: 290, stockQty: 60, reorderPoint: 15 },
 
     // Safety
-    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-001', barcode: '480200100025', name: 'Safety Helmet', description: 'Type II hard hat, ABS, adjustable ratchet suspension', cost: 120, price: 220, stockQty: 35, reorderPoint: 10 },
-    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-002', barcode: '480200100026', name: 'Safety Gloves (pair)', description: 'Cut-resistant work gloves, anti-slip grip', cost: 65, price: 120, stockQty: 50, reorderPoint: 15 },
-    { categoryId: safety.id, baseUnitId: pieceUnit.id, sku: 'SFT-003', barcode: '480200100027', name: 'Dust Mask N95', description: 'N95 particulate respirator, 20-pack box', cost: 180, price: 280, stockQty: 25, reorderPoint: 8 }
+    { categoryId: safety.id, sku: 'SFT-001', barcode: '480200100025', name: 'Safety Helmet', description: 'Type II hard hat, ABS, adjustable ratchet suspension', cost: 120, price: 220, stockQty: 35, reorderPoint: 10 },
+    { categoryId: safety.id, sku: 'SFT-002', barcode: '480200100026', name: 'Safety Gloves (pair)', description: 'Cut-resistant work gloves, anti-slip grip', cost: 65, price: 120, stockQty: 50, reorderPoint: 15 },
+    { categoryId: safety.id, sku: 'SFT-003', barcode: '480200100027', name: 'Dust Mask N95', description: 'N95 particulate respirator, 20-pack box', cost: 180, price: 280, stockQty: 25, reorderPoint: 8 }
   ];
 
   const products = [];
@@ -400,7 +354,6 @@ async function main() {
       data: {
         shopId: shop.id,
         categoryId: item.categoryId,
-        baseUnitOfMeasureId: item.baseUnitId,
         sku: item.sku,
         barcode: item.barcode,
         name: item.name,
@@ -423,60 +376,6 @@ async function main() {
       { productId: products[18].id, imageUrl: createSeedImageDataUrl('Paint', '#4d7c0f'), altText: 'Latex Paint', sortOrder: 0 },
       { productId: products[21].id, imageUrl: createSeedImageDataUrl('Cement', '#57534e'), altText: 'Portland Cement', sortOrder: 0 },
       { productId: products[24].id, imageUrl: createSeedImageDataUrl('Helmet', '#dc2626'), altText: 'Safety Helmet', sortOrder: 0 }
-    ]
-  });
-
-  // --- UOM Conversions ---
-  // Electrical wire: METER (1000mm), ROLL (50m = 50,000mm)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[12].id, unitOfMeasureId: meterUnit.id, ratioToBase: 1000 },
-      { productId: products[12].id, unitOfMeasureId: rollUnit.id, ratioToBase: 50000 }
-    ]
-  });
-
-  // Wire nails: KILOGRAM (1000g), BOX (25kg = 25,000g)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[15].id, unitOfMeasureId: kilogramUnit.id, ratioToBase: 1000 },
-      { productId: products[15].id, unitOfMeasureId: boxUnit.id, ratioToBase: 25000 }
-    ]
-  });
-
-  // Concrete screw: PACK (100pcs), BOX (500pcs)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[16].id, unitOfMeasureId: packUnit.id, ratioToBase: 100 },
-      { productId: products[16].id, unitOfMeasureId: boxUnit.id, ratioToBase: 500 }
-    ]
-  });
-
-  // Paint: CARTON (12 pails per carton)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[18].id, unitOfMeasureId: cartonUnit.id, ratioToBase: 12 },
-      { productId: products[19].id, unitOfMeasureId: cartonUnit.id, ratioToBase: 12 }
-    ]
-  });
-
-  // PVC pipe: PACK (10 pipes per pack)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[8].id, unitOfMeasureId: packUnit.id, ratioToBase: 10 }
-    ]
-  });
-
-  // Teflon tape: BOX (24 rolls per box)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[10].id, unitOfMeasureId: boxUnit.id, ratioToBase: 24 }
-    ]
-  });
-
-  // Cement: PACK treated as pallet (40 bags per pallet)
-  await prisma.productUomConversion.createMany({
-    data: [
-      { productId: products[21].id, unitOfMeasureId: packUnit.id, ratioToBase: 40 }
     ]
   });
 
@@ -511,10 +410,6 @@ async function main() {
   }
 
   // --- Branch setup ---
-  const branchPieceUnit = await prisma.unitOfMeasure.findFirstOrThrow({
-    where: { shopId: branchShop.id, code: 'PIECE' }
-  });
-
   const branchPlumbing = await prisma.category.create({
     data: { shopId: branchShop.id, name: 'Plumbing Supplies', slug: 'plumbing-supplies' }
   });
@@ -526,7 +421,6 @@ async function main() {
     data: {
       shopId: branchShop.id,
       categoryId: branchPlumbing.id,
-      baseUnitOfMeasureId: branchPieceUnit.id,
       sku: 'BLD-001',
       barcode: '480200100022',
       name: 'Portland Cement 40kg',
@@ -542,7 +436,6 @@ async function main() {
     data: {
       shopId: branchShop.id,
       categoryId: branchPaint.id,
-      baseUnitOfMeasureId: branchPieceUnit.id,
       sku: 'PNT-001',
       barcode: '480200100019',
       name: 'Flat Latex Paint White 4L',
@@ -574,77 +467,48 @@ async function main() {
       supplierId: materialsSupplier.id,
       purchaseNumber: 'PO-20260601-0001',
       status: PurchaseStatus.FULLY_RECEIVED,
-      totalAmount: 40160,
+      totalAmount: 36570,
       receivedAt: new Date(),
       notes: 'Initial stock replenishment — cement, paint, PVC pipe',
       items: {
         create: [
           {
             productId: products[8].id,
-            unitOfMeasureId: packUnit.id,
-            unitCode: packUnit.code,
-            unitName: packUnit.name,
             productName: products[8].name,
-            qty: 10,
-            ratioToBase: 10,
+            qty: 100,
             receivedBaseQty: 100,
-            unitCost: 480,
+            unitCost: 48,
             lineTotal: 4800
           },
           {
             productId: products[18].id,
-            unitOfMeasureId: cartonUnit.id,
-            unitCode: cartonUnit.code,
-            unitName: cartonUnit.name,
             productName: products[18].name,
-            qty: 3,
-            ratioToBase: 12,
+            qty: 36,
             receivedBaseQty: 36,
-            unitCost: 5040,
+            unitCost: 420,
             lineTotal: 15120
           },
           {
             productId: products[21].id,
-            unitOfMeasureId: packUnit.id,
-            unitCode: packUnit.code,
-            unitName: packUnit.name,
             productName: products[21].name,
-            qty: 2,
-            ratioToBase: 40,
+            qty: 80,
             receivedBaseQty: 80,
-            unitCost: 7200,
+            unitCost: 180,
             lineTotal: 14400
           },
           {
             productId: products[15].id,
-            unitOfMeasureId: boxUnit.id,
-            unitCode: boxUnit.code,
-            unitName: boxUnit.name,
             productName: products[15].name,
             qty: 2,
-            ratioToBase: 25000,
-            receivedBaseQty: 50000,
-            unitCost: 1125,
-            lineTotal: 2250
+            receivedBaseQty: 2,
+            unitCost: 45,
+            lineTotal: 90
           }
         ]
-      },
-      supplierInvoice: {
-        create: {
-          shopId: shop.id,
-          supplierId: materialsSupplier.id,
-          invoiceNumber: 'BRI-INV-0601',
-          invoiceDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5),
-          dueDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 25),
-          totalAmount: 40160,
-          paymentStatus: PayableStatus.PARTIALLY_PAID,
-          notes: 'Seeded supplier invoice for opening replenishment'
-        }
       }
     },
     include: {
-      items: true,
-      supplierInvoice: true
+      items: true
     }
   });
 
@@ -688,31 +552,6 @@ async function main() {
       }
     });
   }
-
-  await prisma.supplierPayment.create({
-    data: {
-      shopId: shop.id,
-      supplierInvoiceId: purchase.supplierInvoice!.id,
-      method: 'Bank Transfer',
-      amount: 20000,
-      referenceNumber: 'BT-OPEN-20000',
-      paidAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
-      createdByUserId: manager.id
-    }
-  });
-
-  await prisma.accountsPayableEntry.create({
-    data: {
-      shopId: shop.id,
-      supplierId: materialsSupplier.id,
-      supplierInvoiceId: purchase.supplierInvoice!.id,
-      amountDue: 40160,
-      amountPaid: 20000,
-      balance: 20160,
-      status: PayableStatus.PARTIALLY_PAID,
-      dueDate: purchase.supplierInvoice!.dueDate
-    }
-  });
 
   // --- Supplier return: damaged drill units ---
   const supplierReturn = await prisma.supplierReturn.create({
@@ -780,9 +619,6 @@ async function main() {
       changeDue: 0,
       paymentMethod: 'Cash',
       isCreditSale: false,
-      loyaltyPointsEarned: 0,
-      loyaltyPointsRedeemed: 0,
-      loyaltyDiscountAmount: 0,
       notes: 'Seed contractor sale — power tools and safety equipment.',
       cashierName: cashier.name,
       items: {
@@ -822,9 +658,6 @@ async function main() {
       changeDue: 0,
       paymentMethod: 'Customer Credit',
       isCreditSale: true,
-      loyaltyPointsEarned: 0,
-      loyaltyPointsRedeemed: 0,
-      loyaltyDiscountAmount: 0,
       notes: 'Seed bulk credit sale — cement and rebar for construction project.',
       cashierName: manager.name,
       items: {
@@ -874,42 +707,6 @@ async function main() {
     });
   }
 
-  // --- Branch transfer ---
-  const stockTransfer = await prisma.stockTransfer.create({
-    data: {
-      fromShopId: shop.id,
-      toShopId: branchShop.id,
-      createdByUserId: manager.id,
-      receivedByUserId: manager.id,
-      transferNumber: 'TRF-20260615-0001',
-      status: 'RECEIVED',
-      notes: 'Rebalanced paint inventory to the south branch after weekend stock depletion.',
-      sentAt: new Date(Date.now() - 1000 * 60 * 60 * 12),
-      receivedAt: new Date(Date.now() - 1000 * 60 * 60 * 10),
-      items: {
-        create: [
-          {
-            fromProductId: products[18].id,
-            toProductId: branchPaint4L.id,
-            productNameSnapshot: products[18].name,
-            destinationProductNameSnapshot: branchPaint4L.name,
-            qty: 6
-          }
-        ]
-      }
-    }
-  });
-
-  await prisma.product.update({ where: { id: products[18].id }, data: { stockQty: { decrement: 6 } } });
-  await prisma.inventoryMovement.create({
-    data: { shopId: shop.id, productId: products[18].id, type: 'TRANSFER_OUT', qtyChange: -6, referenceId: stockTransfer.id, userId: manager.id, notes: 'Seed branch transfer out' }
-  });
-
-  await prisma.product.update({ where: { id: branchPaint4L.id }, data: { stockQty: { increment: 6 } } });
-  await prisma.inventoryMovement.create({
-    data: { shopId: branchShop.id, productId: branchPaint4L.id, type: 'TRANSFER_IN', qtyChange: 6, referenceId: stockTransfer.id, userId: manager.id, notes: 'Seed branch transfer in' }
-  });
-
   // --- Closed cash session ---
   const seededCashSession = await prisma.cashSession.create({
     data: {
@@ -932,7 +729,6 @@ async function main() {
       { shopId: shop.id, userId: owner.id, action: 'SHOP_ONBOARDED', entityType: 'Shop', entityId: shop.id, description: `Completed onboarding for ${shop.name}.` },
       { shopId: shop.id, userId: manager.id, action: 'PURCHASE_RECEIVED', entityType: 'PurchaseOrder', entityId: purchase.id, description: `Received purchase ${purchase.purchaseNumber}.` },
       { shopId: shop.id, userId: manager.id, action: 'SUPPLIER_RETURN_POSTED', entityType: 'SupplierReturn', entityId: supplierReturn.id, description: `Posted supplier return ${supplierReturn.returnNumber}.` },
-      { shopId: shop.id, userId: manager.id, action: 'STOCK_TRANSFER_SENT', entityType: 'StockTransfer', entityId: stockTransfer.id, description: `Sent stock transfer ${stockTransfer.transferNumber}.` },
       { shopId: shop.id, userId: cashier.id, action: 'REGISTER_CLOSED', entityType: 'CashSession', entityId: seededCashSession.id, description: 'Closed register session after end-of-day count.' }
     ]
   });
@@ -951,9 +747,7 @@ async function main() {
     data: [
       { shopId: shop.id, type: DocumentSequenceType.SALE, dateKey: '20260610', value: 1 },
       { shopId: shop.id, type: DocumentSequenceType.RECEIPT, dateKey: '20260610', value: 1 },
-      { shopId: shop.id, type: DocumentSequenceType.PURCHASE, dateKey: '20260601', value: 1 },
-      { shopId: shop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260615', value: 1 },
-      { shopId: branchShop.id, type: DocumentSequenceType.TRANSFER, dateKey: '20260615', value: 0 }
+      { shopId: shop.id, type: DocumentSequenceType.PURCHASE, dateKey: '20260601', value: 1 }
     ]
   });
 

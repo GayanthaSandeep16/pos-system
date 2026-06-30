@@ -7,11 +7,9 @@ import { requirePageRole } from '@/lib/authz';
 import { purchaseDetailInclude } from '@/lib/purchase-operations';
 import { prisma } from '@/lib/prisma';
 import { serializePurchase } from '@/lib/purchases';
-import { ensureUnitsOfMeasure } from '@/lib/uom';
 
 export default async function PurchasesPage() {
   const { shopId } = await requirePageRole('MANAGER');
-  const units = await ensureUnitsOfMeasure(shopId);
   const [suppliers, products, purchases, settings] = await Promise.all([
     prisma.supplier.findMany({
       where: { shopId, isActive: true },
@@ -19,16 +17,11 @@ export default async function PurchasesPage() {
     }),
     prisma.product.findMany({
       where: { shopId, isActive: true },
-      include: {
-        baseUnitOfMeasure: true,
-        uomConversions: {
-          include: {
-            unitOfMeasure: true
-          },
-          orderBy: {
-            ratioToBase: 'asc'
-          }
-        }
+      select: {
+        id: true,
+        name: true,
+        cost: true,
+        stockQty: true
       },
       orderBy: { name: 'asc' }
     }),
@@ -49,7 +42,7 @@ export default async function PurchasesPage() {
     <div className="space-y-6">
       <AppHeader
         title="Purchases"
-        subtitle="Run purchase orders through sending, receiving, invoicing, and supplier settlement without losing inventory accuracy."
+        subtitle="Run purchase orders through sending and receiving without losing inventory accuracy."
       />
       {missingSetup.length ? (
         <Card>
@@ -76,10 +69,8 @@ export default async function PurchasesPage() {
         products={products.map((product) => ({
           ...product,
           cost: product.cost.toString(),
-          stockQty: Number(product.stockQty),
-          uomConversions: product.uomConversions.map((c) => ({ ...c, ratioToBase: Number(c.ratioToBase) }))
+          stockQty: Number(product.stockQty)
         }))}
-        units={units}
         purchases={purchases.map((purchase) => serializePurchase(purchase) as unknown as PurchaseView)}
         currencySymbol={settings?.currencySymbol ?? 'PHP '}
       />

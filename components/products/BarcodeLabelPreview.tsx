@@ -1,5 +1,3 @@
-import { buildVariantLabel } from '@/lib/product-merchandising';
-
 const CODE39_MAP: Record<string, string> = {
   '0': 'nnnwwnwnn',
   '1': 'wnnwnnnnw',
@@ -132,15 +130,6 @@ function BarcodeSvg({
       </text>
     </svg>
   );
-}
-
-export function formatVariantLabelForDisplay(input: {
-  color?: string | null;
-  size?: string | null;
-  flavor?: string | null;
-  model?: string | null;
-}) {
-  return buildVariantLabel(input);
 }
 
 export default function BarcodeLabelPreview({

@@ -48,7 +48,6 @@ export default async function StockAgingReportPage() {
                     <th className="px-4 py-3.5">Product</th>
                     <th className="px-4 py-3.5">Category</th>
                     <th className="px-4 py-3.5 text-right">On hand</th>
-                    <th className="px-4 py-3.5">Unit</th>
                     <th className="px-4 py-3.5 text-right">Cost value</th>
                     <th className="px-4 py-3.5">Last sold</th>
                     <th className="px-4 py-3.5 text-right">Days idle</th>
@@ -64,7 +63,6 @@ export default async function StockAgingReportPage() {
                       <td className="px-4 py-3 font-semibold text-stone-900">{row.name}</td>
                       <td className="px-4 py-3 text-stone-500">{row.categoryName}</td>
                       <td className="px-4 py-3 text-right font-mono font-semibold text-stone-900">{row.stockQty}</td>
-                      <td className="px-4 py-3 text-stone-500">{row.unitName}</td>
                       <td className="px-4 py-3 text-right font-semibold text-stone-900">
                         {money(row.costValue, report.currencySymbol)}
                       </td>

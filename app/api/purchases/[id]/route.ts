@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   purchaseReceiptSchema,
-  purchaseStatusUpdateSchema,
-  supplierInvoiceSchema,
-  supplierPaymentSchema
+  purchaseStatusUpdateSchema
 } from '@/lib/auth/validation';
 import { requireRole } from '@/lib/authz';
 import { apiErrorResponse } from '@/lib/api';
@@ -13,9 +11,7 @@ import {
   getPurchaseDetailOrThrow,
   PurchaseOperationError,
   receivePurchaseOrder,
-  recordSupplierPayment,
-  updatePurchaseStatus,
-  upsertPurchaseInvoice
+  updatePurchaseStatus
 } from '@/lib/purchase-operations';
 import { prisma } from '@/lib/prisma';
 import { serializePurchase } from '@/lib/purchases';
@@ -110,63 +106,6 @@ export async function PATCH(
               : new Date(),
             notes: parsed.data.notes,
             items: parsed.data.items
-          });
-
-          break;
-        }
-        case 'UPSERT_INVOICE': {
-          const parsed = supplierInvoiceSchema.safeParse(body);
-
-          if (!parsed.success) {
-            return NextResponse.json(
-              { error: parsed.error.issues[0]?.message ?? 'Invalid supplier invoice payload.' },
-              { status: 400 }
-            );
-          }
-
-          const invoiceDate = parseDateInput(parsed.data.invoiceDate, 'invoice date');
-          const dueDate = parseDateInput(parsed.data.dueDate, 'due date');
-
-          if (dueDate.getTime() < invoiceDate.getTime()) {
-            return NextResponse.json(
-              { error: 'Due date must be on or after the invoice date.' },
-              { status: 400 }
-            );
-          }
-
-          await upsertPurchaseInvoice({
-            tx,
-            purchase: existingPurchase,
-            shopId,
-            userId,
-            invoiceNumber: parsed.data.invoiceNumber.trim(),
-            invoiceDate,
-            dueDate,
-            totalAmount: parsed.data.totalAmount,
-            notes: parsed.data.notes
-          });
-
-          break;
-        }
-        case 'RECORD_PAYMENT': {
-          const parsed = supplierPaymentSchema.safeParse(body);
-
-          if (!parsed.success) {
-            return NextResponse.json(
-              { error: parsed.error.issues[0]?.message ?? 'Invalid supplier payment payload.' },
-              { status: 400 }
-            );
-          }
-
-          await recordSupplierPayment({
-            tx,
-            purchase: existingPurchase,
-            shopId,
-            userId,
-            method: parsed.data.method,
-            amount: parsed.data.amount,
-            referenceNumber: parsed.data.referenceNumber,
-            paidAt: parseDateInput(parsed.data.paidAt, 'payment date')
           });
 
           break;

@@ -9,64 +9,16 @@ import Input from '@/components/ui/Input';
 import BarcodeLabelPreview, { type BarcodeLabelSize } from '@/components/products/BarcodeLabelPreview';
 import { money, shortDate } from '@/lib/format';
 import { getStockLevel, stockLevelLabel } from '@/lib/inventory';
-import {
-  buildVariantLabel,
-  getMarginSummary
-} from '@/lib/product-merchandising';
-import { summarizeConversions } from '@/lib/uom';
-
-type DimensionType = 'COUNT' | 'WEIGHT' | 'VOLUME' | 'LENGTH' | 'AREA';
-
-const DIMENSION_LABELS: Record<DimensionType, string> = {
-  COUNT: 'Count (pcs, box, roll…)',
-  WEIGHT: 'Weight (kg, gram…)',
-  VOLUME: 'Volume (liter, ml…)',
-  LENGTH: 'Length (meter, mm, inch…)',
-  AREA: 'Area (sqm, sqft…)'
-};
-
-const HARDWARE_ATTRIBUTE_PRESETS = [
-  'diameter',
-  'material',
-  'grade',
-  'gauge',
-  'pressure_rating',
-  'thread_type'
-];
+import { getMarginSummary } from '@/lib/product-merchandising';
 
 type Category = { id: string; name: string; parentId: string | null };
-type UnitOfMeasure = {
-  id: string;
-  code: string;
-  name: string;
-  isBase: boolean;
-  dimensionType: string;
-};
-type Variant = {
-  id: string;
-  color: string | null;
-  size: string | null;
-  flavor: string | null;
-  model: string | null;
-  sku: string | null;
-  barcode: string | null;
-  priceOverride: string | null;
-  costOverride: string | null;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
+
 type ProductImage = {
   id: string;
   imageUrl: string;
   altText: string | null;
   sortOrder: number;
   createdAt: string;
-};
-type ProductAttribute = {
-  id: string;
-  key: string;
-  value: string;
 };
 type HistoryUser = { id: string; name: string | null; email: string };
 type PriceHistory = {
@@ -90,7 +42,6 @@ type CostHistory = {
 type Product = {
   id: string;
   categoryId: string | null;
-  baseUnitOfMeasureId: string | null;
   sku: string | null;
   barcode: string | null;
   name: string;
@@ -101,48 +52,17 @@ type Product = {
   reorderPoint: number;
   location: string | null;
   rackNumber: string | null;
-  trackBatches: boolean;
-  trackExpiry: boolean;
   isActive: boolean;
-  baseUnitOfMeasure?: UnitOfMeasure | null;
-  attributes: ProductAttribute[];
-  uomConversions: Array<{
-    id: string;
-    unitOfMeasureId: string;
-    ratioToBase: number;
-    unitOfMeasure: UnitOfMeasure;
-  }>;
-  variants: Variant[];
   images: ProductImage[];
   priceHistory: PriceHistory[];
   costHistory: CostHistory[];
-  batches: Array<{
-    id: string;
-    lotNumber: string;
-    expiryDate: string | null;
-    quantity: number;
-  }>;
   category?: { id: string; name: string } | null;
 };
-type VariantDraft = {
-  color: string;
-  size: string;
-  flavor: string;
-  model: string;
-  sku: string;
-  barcode: string;
-  priceOverride: string;
-  costOverride: string;
-  isActive: boolean;
-};
+
 type ImageDraft = {
   imageUrl: string;
   altText: string;
   sortOrder: string;
-};
-type AttributeDraft = {
-  key: string;
-  value: string;
 };
 
 const selectClassName =
@@ -150,26 +70,6 @@ const selectClassName =
 
 function FieldLabel({ children }: { children: ReactNode }) {
   return <label className="mb-2 block text-sm font-semibold text-stone-700">{children}</label>;
-}
-
-function SectionHeader({
-  label,
-  title,
-  action
-}: {
-  label: string;
-  title: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <div>
-        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">{label}</div>
-        <div className="mt-1 text-lg font-black text-stone-900">{title}</div>
-      </div>
-      {action}
-    </div>
-  );
 }
 
 function CollapsibleSection({
@@ -227,26 +127,11 @@ function CollapsibleSection({
       </div>
       {expanded ? (
         <div className="border-t border-stone-100 px-4 pb-4 pt-4 sm:px-5">
-          {action && !expanded ? null : null}
           {children}
         </div>
       ) : null}
     </div>
   );
-}
-
-function emptyVariant(): VariantDraft {
-  return {
-    color: '',
-    size: '',
-    flavor: '',
-    model: '',
-    sku: '',
-    barcode: '',
-    priceOverride: '',
-    costOverride: '',
-    isActive: true
-  };
 }
 
 function emptyImage(sortOrder = 0): ImageDraft {
@@ -255,19 +140,6 @@ function emptyImage(sortOrder = 0): ImageDraft {
     altText: '',
     sortOrder: String(sortOrder)
   };
-}
-
-function emptyAttribute(): AttributeDraft {
-  return { key: '', value: '' };
-}
-
-function toVariantLabel(variant: VariantDraft | Variant) {
-  return buildVariantLabel({
-    color: variant.color,
-    size: variant.size,
-    flavor: variant.flavor,
-    model: variant.model
-  });
 }
 
 async function uploadProductImage(file: File) {
@@ -288,33 +160,20 @@ async function uploadProductImage(file: File) {
   return payload.imageUrl as string;
 }
 
-function inferDimensionType(baseUnitId: string, units: UnitOfMeasure[]): DimensionType {
-  const unit = units.find((u) => u.id === baseUnitId);
-  return (unit?.dimensionType as DimensionType) ?? 'COUNT';
-}
-
 export default function ProductManager({
   initialProducts,
   categories,
-  units,
   canEditProducts,
   canViewPurchaseCosts,
   currencySymbol,
-  lowStockThreshold,
-  inventoryDefaults
+  lowStockThreshold
 }: {
   initialProducts: Product[];
   categories: Category[];
-  units: UnitOfMeasure[];
   canEditProducts: boolean;
   canViewPurchaseCosts: boolean;
   currencySymbol: string;
   lowStockThreshold: number;
-  inventoryDefaults: {
-    batchTrackingEnabled: boolean;
-    expiryTrackingEnabled: boolean;
-    expiryAlertDays: number;
-  };
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [query, setQuery] = useState('');
@@ -323,12 +182,8 @@ export default function ProductManager({
   const [labelSize, setLabelSize] = useState<BarcodeLabelSize>('medium');
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const defaultBaseUnitId = units.find((unit) => unit.code === 'PIECE')?.id ?? units[0]?.id ?? '';
-
   const [form, setForm] = useState({
     categoryId: '',
-    baseUnitOfMeasureId: defaultBaseUnitId,
-    dimensionType: 'COUNT' as DimensionType,
     sku: '',
     barcode: '',
     name: '',
@@ -339,23 +194,12 @@ export default function ProductManager({
     reorderPoint: '5',
     location: '',
     rackNumber: '',
-    trackBatches: inventoryDefaults.batchTrackingEnabled,
-    trackExpiry: inventoryDefaults.expiryTrackingEnabled,
     changeNote: '',
-    attributes: [] as AttributeDraft[],
-    uomConversions: [] as Array<{ unitOfMeasureId: string; ratioToBase: string }>,
-    variants: [] as VariantDraft[],
     images: [] as ImageDraft[],
     isActive: true
   });
 
-  const [expanded, setExpanded] = useState({
-    attributes: false,
-    variants: false,
-    images: false,
-    batchExpiry: false
-  });
-
+  const [imagesExpanded, setImagesExpanded] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -365,10 +209,6 @@ export default function ProductManager({
     const term = query.toLowerCase().trim();
 
     return products.filter((product) => {
-      const variantSearch = product.variants
-        .map((variant) => [variant.sku ?? '', variant.barcode ?? '', toVariantLabel(variant)].join(' '))
-        .join(' ');
-      const attrSearch = product.attributes.map((a) => `${a.key} ${a.value}`).join(' ');
       const matchesTerm =
         !term ||
         [
@@ -377,9 +217,7 @@ export default function ProductManager({
           product.barcode ?? '',
           product.category?.name ?? '',
           product.location ?? '',
-          product.rackNumber ?? '',
-          variantSearch,
-          attrSearch
+          product.rackNumber ?? ''
         ]
           .join(' ')
           .toLowerCase()
@@ -395,22 +233,12 @@ export default function ProductManager({
   const lowStockCount = products.filter(
     (product) => getStockLevel(product.stockQty, product.reorderPoint, lowStockThreshold) !== 'IN_STOCK'
   ).length;
-  const selectedBaseUnit = units.find((unit) => unit.id === form.baseUnitOfMeasureId) ?? null;
   const currentMargin = getMarginSummary(Number(form.price || 0), Number(form.cost || 0));
-
-  const filteredUnits = units.filter((unit) => unit.dimensionType === form.dimensionType);
-  const conversionUnits = filteredUnits.filter((unit) => unit.id !== form.baseUnitOfMeasureId);
-
-  function toggleSection(key: keyof typeof expanded) {
-    setExpanded((current) => ({ ...current, [key]: !current[key] }));
-  }
 
   function resetForm() {
     setEditingId(null);
     setForm({
       categoryId: '',
-      baseUnitOfMeasureId: defaultBaseUnitId,
-      dimensionType: inferDimensionType(defaultBaseUnitId, units),
       sku: '',
       barcode: '',
       name: '',
@@ -421,16 +249,11 @@ export default function ProductManager({
       reorderPoint: '5',
       location: '',
       rackNumber: '',
-      trackBatches: inventoryDefaults.batchTrackingEnabled,
-      trackExpiry: inventoryDefaults.expiryTrackingEnabled,
       changeNote: '',
-      attributes: [],
-      uomConversions: [],
-      variants: [],
       images: [],
       isActive: true
     });
-    setExpanded({ attributes: false, variants: false, images: false, batchExpiry: false });
+    setImagesExpanded(false);
     if (uploadInputRef.current) {
       uploadInputRef.current.value = '';
     }
@@ -440,14 +263,8 @@ export default function ProductManager({
     setEditingId(product.id);
     setError('');
     setSuccess('');
-    const dimType = inferDimensionType(
-      product.baseUnitOfMeasureId ?? defaultBaseUnitId,
-      units
-    );
     setForm({
       categoryId: product.categoryId ?? '',
-      baseUnitOfMeasureId: product.baseUnitOfMeasureId ?? defaultBaseUnitId,
-      dimensionType: dimType,
       sku: product.sku ?? '',
       barcode: product.barcode ?? '',
       name: product.name,
@@ -458,25 +275,7 @@ export default function ProductManager({
       reorderPoint: String(product.reorderPoint),
       location: product.location ?? '',
       rackNumber: product.rackNumber ?? '',
-      trackBatches: product.trackBatches,
-      trackExpiry: product.trackExpiry,
       changeNote: '',
-      attributes: product.attributes.map((a) => ({ key: a.key, value: a.value })),
-      uomConversions: product.uomConversions.map((conversion) => ({
-        unitOfMeasureId: conversion.unitOfMeasureId,
-        ratioToBase: String(conversion.ratioToBase)
-      })),
-      variants: product.variants.map((variant) => ({
-        color: variant.color ?? '',
-        size: variant.size ?? '',
-        flavor: variant.flavor ?? '',
-        model: variant.model ?? '',
-        sku: variant.sku ?? '',
-        barcode: variant.barcode ?? '',
-        priceOverride: variant.priceOverride ?? '',
-        costOverride: variant.costOverride ?? '',
-        isActive: variant.isActive
-      })),
       images: product.images.map((image) => ({
         imageUrl: image.imageUrl,
         altText: image.altText ?? '',
@@ -484,12 +283,7 @@ export default function ProductManager({
       })),
       isActive: product.isActive
     });
-    setExpanded({
-      attributes: product.attributes.length > 0,
-      variants: product.variants.length > 0,
-      images: product.images.length > 0,
-      batchExpiry: product.trackBatches || product.trackExpiry
-    });
+    setImagesExpanded(product.images.length > 0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -558,47 +352,6 @@ export default function ProductManager({
       return;
     }
 
-    if (!form.baseUnitOfMeasureId) {
-      setError('Select a base unit.');
-      return;
-    }
-
-    for (const conversion of form.uomConversions) {
-      if (!conversion.unitOfMeasureId || !conversion.ratioToBase) {
-        setError('Complete or remove any blank pack conversion rows.');
-        return;
-      }
-
-      if (Number(conversion.ratioToBase) <= 0) {
-        setError('Pack conversion ratios must be greater than zero.');
-        return;
-      }
-    }
-
-    for (const attr of form.attributes) {
-      if (!attr.key.trim() || !attr.value.trim()) {
-        setError('Complete or remove any blank attribute rows.');
-        return;
-      }
-    }
-
-    for (const variant of form.variants) {
-      if (![variant.color, variant.size, variant.flavor, variant.model, variant.sku, variant.barcode].some(Boolean)) {
-        setError('Each variant needs at least one descriptor, SKU, or barcode.');
-        return;
-      }
-
-      if (variant.priceOverride && Number(variant.priceOverride) < 0) {
-        setError('Variant price overrides must not be negative.');
-        return;
-      }
-
-      if (variant.costOverride && Number(variant.costOverride) < 0) {
-        setError('Variant cost overrides must not be negative.');
-        return;
-      }
-    }
-
     for (const image of form.images) {
       if (!image.imageUrl.trim()) {
         setError('Remove blank image rows or upload an image.');
@@ -610,7 +363,6 @@ export default function ProductManager({
 
     const payload = {
       categoryId: form.categoryId || null,
-      baseUnitOfMeasureId: form.baseUnitOfMeasureId,
       sku: form.sku || null,
       barcode: form.barcode || null,
       name: form.name,
@@ -620,25 +372,7 @@ export default function ProductManager({
       reorderPoint: Number(form.reorderPoint),
       location: form.location || null,
       rackNumber: form.rackNumber || null,
-      trackBatches: form.trackBatches,
-      trackExpiry: form.trackExpiry,
       changeNote: form.changeNote || null,
-      attributes: form.attributes.map((a) => ({ key: a.key.trim(), value: a.value.trim() })),
-      uomConversions: form.uomConversions.map((conversion) => ({
-        unitOfMeasureId: conversion.unitOfMeasureId,
-        ratioToBase: Number(conversion.ratioToBase)
-      })),
-      variants: form.variants.map((variant) => ({
-        color: variant.color || null,
-        size: variant.size || null,
-        flavor: variant.flavor || null,
-        model: variant.model || null,
-        sku: variant.sku || null,
-        barcode: variant.barcode || null,
-        priceOverride: variant.priceOverride ? Number(variant.priceOverride) : null,
-        costOverride: variant.costOverride ? Number(variant.costOverride) : null,
-        isActive: variant.isActive
-      })),
       images: form.images.map((image, index) => ({
         imageUrl: image.imageUrl.trim(),
         altText: image.altText || null,
@@ -666,16 +400,9 @@ export default function ProductManager({
       ...data.product,
       cost: String(data.product.cost),
       price: String(data.product.price),
-      baseUnitOfMeasure: data.product.baseUnitOfMeasure,
-      attributes: data.product.attributes ?? [],
-      uomConversions: data.product.uomConversions ?? [],
-      variants: data.product.variants ?? [],
       images: data.product.images ?? [],
       priceHistory: data.product.priceHistory ?? [],
-      costHistory: data.product.costHistory ?? [],
-      batches: editingId
-        ? products.find((item) => item.id === editingId)?.batches ?? []
-        : []
+      costHistory: data.product.costHistory ?? []
     };
 
     setProducts((currentProducts) =>
@@ -728,7 +455,7 @@ export default function ProductManager({
               {editingId ? 'Edit product' : 'Add product'}
             </div>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-500">
-              Set product pricing, structured variants, media, and barcode-ready merchandising details while keeping stock changes on their audited flows.
+              Set product pricing, images, and barcode-ready merchandising details while keeping stock changes on their audited flows.
             </p>
           </div>
 
@@ -788,121 +515,9 @@ export default function ProductManager({
             </div>
           </div>
 
-          {/* 2. Units & Conversions */}
+          {/* 2. Inventory */}
           <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">2 — Units &amp; conversions</div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <FieldLabel>Dimension type</FieldLabel>
-                <select
-                  className={selectClassName}
-                  value={form.dimensionType}
-                  onChange={(event) => {
-                    const dim = event.target.value as DimensionType;
-                    const firstUnit = units.find((u) => u.dimensionType === dim && u.isBase);
-                    const baseId = firstUnit?.id ?? units.find((u) => u.dimensionType === dim)?.id ?? form.baseUnitOfMeasureId;
-                    setForm((current) => ({
-                      ...current,
-                      dimensionType: dim,
-                      baseUnitOfMeasureId: baseId,
-                      uomConversions: []
-                    }));
-                  }}
-                >
-                  {(Object.keys(DIMENSION_LABELS) as DimensionType[]).map((dim) => (
-                    <option key={dim} value={dim}>{DIMENSION_LABELS[dim]}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <FieldLabel>Base selling unit</FieldLabel>
-                <select
-                  className={selectClassName}
-                  value={form.baseUnitOfMeasureId}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      baseUnitOfMeasureId: event.target.value,
-                      uomConversions: current.uomConversions.filter((conversion) => conversion.unitOfMeasureId !== event.target.value)
-                    }))
-                  }
-                >
-                  {filteredUnits.map((unit) => (
-                    <option key={unit.id} value={unit.id}>
-                      {unit.name}
-                    </option>
-                  ))}
-                  {filteredUnits.length === 0 ? (
-                    <option value={form.baseUnitOfMeasureId}>{selectedBaseUnit?.name ?? 'No units'}</option>
-                  ) : null}
-                </select>
-              </div>
-            </div>
-
-            {conversionUnits.length > 0 ? (
-              <div className="mt-4 rounded-[20px] border border-stone-200 bg-white p-4">
-                <div className="mb-3 text-sm font-semibold text-stone-900">Pack conversions</div>
-                <div className="space-y-3">
-                  {conversionUnits.map((unit) => {
-                    const conversion = form.uomConversions.find((entry) => entry.unitOfMeasureId === unit.id);
-
-                    return (
-                      <div key={unit.id} className="grid gap-3 sm:grid-cols-[1fr_180px] sm:items-center">
-                        <div className="text-sm text-stone-600">
-                          1 <span className="font-semibold text-stone-900">{unit.name.toLowerCase()}</span>
-                          {' = '}
-                          <span className="font-semibold text-stone-900">{conversion?.ratioToBase || '…'}</span>
-                          {' '}
-                          {selectedBaseUnit?.name.toLowerCase() ?? 'base unit'}{conversion?.ratioToBase === '1' ? '' : 's'}
-                        </div>
-                        <Input
-                          type="number"
-                          min="0.000001"
-                          step="any"
-                          placeholder="ratio"
-                          value={conversion?.ratioToBase ?? ''}
-                          onChange={(event) =>
-                            setForm((current) => {
-                              const nextValue = event.target.value;
-                              const remaining = current.uomConversions.filter((entry) => entry.unitOfMeasureId !== unit.id);
-
-                              if (!nextValue) {
-                                return { ...current, uomConversions: remaining };
-                              }
-
-                              return {
-                                ...current,
-                                uomConversions: [...remaining, { unitOfMeasureId: unit.id, ratioToBase: nextValue }]
-                              };
-                            })
-                          }
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="mt-3 rounded-[20px] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
-              Base unit: <span className="font-semibold text-stone-900">{selectedBaseUnit?.name ?? 'Not selected'}</span>
-              {form.uomConversions.length > 0 ? (
-                <span className="ml-2 text-stone-400">
-                  · {summarizeConversions(
-                    form.uomConversions.map((c) => ({
-                      unitName: units.find((u) => u.id === c.unitOfMeasureId)?.name ?? '',
-                      ratioToBase: Number(c.ratioToBase)
-                    })),
-                    selectedBaseUnit?.name
-                  )}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          {/* 3. Inventory */}
-          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">3 — Inventory</div>
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">2 — Inventory</div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div>
                 <FieldLabel>{editingId ? 'Current stock' : 'Opening stock'}</FieldLabel>
@@ -942,9 +557,9 @@ export default function ProductManager({
             </div>
           </div>
 
-          {/* 4. Pricing */}
+          {/* 3. Pricing */}
           <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">4 — Pricing</div>
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">3 — Pricing</div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {canViewPurchaseCosts ? (
                 <div>
@@ -961,187 +576,20 @@ export default function ProductManager({
                 <Input value={form.changeNote} onChange={(event) => setForm((current) => ({ ...current, changeNote: event.target.value }))} placeholder="Optional reason for price / cost update" />
               </div>
             </div>
-            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            <div className="mt-4">
               <div className={`rounded-[20px] border px-4 py-3 text-sm ${currentMargin.tone === 'red' ? 'border-red-200 bg-red-50 text-red-700' : currentMargin.tone === 'amber' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
                 Margin check: {currentMargin.message} Current margin {currentMargin.percentage.toFixed(1)}%.
-              </div>
-              <div className="rounded-[20px] border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600">
-                Expiry alerts: within <span className="font-semibold text-stone-900">{inventoryDefaults.expiryAlertDays} day(s)</span>
               </div>
             </div>
           </div>
 
-          {/* 5. Attributes (collapsed) */}
+          {/* 4. Images (collapsed) */}
           <CollapsibleSection
-            label="5 — Attributes"
-            title="Product attributes"
-            badge={form.attributes.length ? `${form.attributes.length}` : undefined}
-            expanded={expanded.attributes}
-            onToggle={() => toggleSection('attributes')}
-            action={
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={(e) => { e.stopPropagation(); setForm((current) => ({ ...current, attributes: [...current.attributes, emptyAttribute()] })); }}
-              >
-                Add attribute
-              </Button>
-            }
-          >
-            <div className="space-y-3">
-              {form.attributes.length === 0 ? (
-                <div className="rounded-[20px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
-                  No attributes yet. Add key-value pairs like <span className="font-mono">diameter = ½in</span> or <span className="font-mono">material = PVC</span>.
-                </div>
-              ) : form.attributes.map((attr, index) => (
-                <div key={`attr-${index}`} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-                  <div>
-                    <Input
-                      placeholder="Key (e.g. diameter)"
-                      value={attr.key}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          attributes: current.attributes.map((a, i) => i === index ? { ...a, key: event.target.value } : a)
-                        }))
-                      }
-                      list="attr-presets"
-                    />
-                  </div>
-                  <div>
-                    <Input
-                      placeholder="Value (e.g. ½in)"
-                      value={attr.value}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          attributes: current.attributes.map((a, i) => i === index ? { ...a, value: event.target.value } : a)
-                        }))
-                      }
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        attributes: current.attributes.filter((_, i) => i !== index)
-                      }))
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <datalist id="attr-presets">
-              {HARDWARE_ATTRIBUTE_PRESETS.map((preset) => (
-                <option key={preset} value={preset} />
-              ))}
-            </datalist>
-            {form.attributes.length === 0 ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <div className="text-xs text-stone-400 self-center">Common presets:</div>
-                {HARDWARE_ATTRIBUTE_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 hover:border-emerald-400 hover:text-emerald-700 transition"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        attributes: [...current.attributes, { key: preset, value: '' }]
-                      }))
-                    }
-                  >
-                    + {preset}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <div className="text-xs text-stone-400 self-center">Add preset:</div>
-                {HARDWARE_ATTRIBUTE_PRESETS.filter((p) => !form.attributes.some((a) => a.key === p)).map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 hover:border-emerald-400 hover:text-emerald-700 transition"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        attributes: [...current.attributes, { key: preset, value: '' }]
-                      }))
-                    }
-                  >
-                    + {preset}
-                  </button>
-                ))}
-              </div>
-            )}
-          </CollapsibleSection>
-
-          {/* 6. Variants (collapsed) */}
-          <CollapsibleSection
-            label="6 — Variants"
-            title="Structured variant options"
-            badge={form.variants.length ? `${form.variants.length} variant(s)` : undefined}
-            expanded={expanded.variants}
-            onToggle={() => toggleSection('variants')}
-            action={
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={(e) => { e.stopPropagation(); setForm((current) => ({ ...current, variants: [...current.variants, emptyVariant()] })); }}
-              >
-                Add variant
-              </Button>
-            }
-          >
-            <div className="space-y-4">
-              {form.variants.length ? form.variants.map((variant, index) => (
-                <div key={`variant-${index}`} className="rounded-[22px] border border-stone-200 bg-stone-50/80 p-4">
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    <Input placeholder="Color" value={variant.color} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, color: event.target.value } : entry) }))} />
-                    <Input placeholder="Size" value={variant.size} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, size: event.target.value } : entry) }))} />
-                    <Input placeholder="Flavor" value={variant.flavor} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, flavor: event.target.value } : entry) }))} />
-                    <Input placeholder="Model" value={variant.model} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, model: event.target.value } : entry) }))} />
-                    <Input placeholder="Variant SKU" value={variant.sku} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, sku: event.target.value } : entry) }))} />
-                    <Input placeholder="Variant barcode" value={variant.barcode} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, barcode: event.target.value } : entry) }))} />
-                    <Input type="number" step="0.01" placeholder="Price override" value={variant.priceOverride} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, priceOverride: event.target.value } : entry) }))} />
-                    <Input type="number" step="0.01" placeholder="Cost override" value={variant.costOverride} onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, costOverride: event.target.value } : entry) }))} />
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <label className="inline-flex items-center gap-2 text-sm text-stone-600">
-                      <input
-                        type="checkbox"
-                        checked={variant.isActive}
-                        onChange={(event) => setForm((current) => ({ ...current, variants: current.variants.map((entry, entryIndex) => entryIndex === index ? { ...entry, isActive: event.target.checked } : entry) }))}
-                      />
-                      Variant is active
-                    </label>
-                    <div className="text-xs text-stone-500">{toVariantLabel(variant) || 'Variant label will build from the fields above.'}</div>
-                    <Button type="button" variant="ghost" onClick={() => setForm((current) => ({ ...current, variants: current.variants.filter((_, entryIndex) => entryIndex !== index) }))}>
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              )) : (
-                <div className="rounded-[22px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
-                  No variants yet. Add colors, sizes, flavors, or models only when the product needs them.
-                </div>
-              )}
-            </div>
-          </CollapsibleSection>
-
-          {/* 7. Images (collapsed) */}
-          <CollapsibleSection
-            label="7 — Images"
+            label="4 — Images"
             title="Product media"
             badge={form.images.length ? `${form.images.length} image(s)` : undefined}
-            expanded={expanded.images}
-            onToggle={() => toggleSection('images')}
+            expanded={imagesExpanded}
+            onToggle={() => setImagesExpanded((v) => !v)}
           >
             <div className="mb-4 flex gap-2">
               <input
@@ -1191,52 +639,6 @@ export default function ProductManager({
             </div>
           </CollapsibleSection>
 
-          {/* 8. Batch / Expiry (collapsed) */}
-          <CollapsibleSection
-            label="8 — Batch / Expiry"
-            title="Lot and expiry tracking"
-            badge={(form.trackBatches || form.trackExpiry) ? 'enabled' : undefined}
-            expanded={expanded.batchExpiry}
-            onToggle={() => toggleSection('batchExpiry')}
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={form.trackBatches}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      trackBatches: event.target.checked,
-                      trackExpiry: event.target.checked ? current.trackExpiry : false
-                    }))
-                  }
-                />
-                Track lot / batch records
-              </label>
-              <label className="inline-flex items-center gap-3 text-sm font-medium text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={form.trackExpiry}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      trackExpiry: event.target.checked,
-                      trackBatches: event.target.checked ? true : current.trackBatches
-                    }))
-                  }
-                />
-                Track expiry dates
-              </label>
-            </div>
-            <div className="mt-4 rounded-[20px] border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-              {inventoryDefaults.batchTrackingEnabled ? 'Batch tracking is enabled by default for this shop.' : 'Batch tracking is optional in this shop.'}
-              {' '}
-              {inventoryDefaults.expiryTrackingEnabled ? 'Expiry tracking is enabled by default.' : 'Expiry tracking is optional.'}
-              {' '}Shop alerts within {inventoryDefaults.expiryAlertDays} day(s) of expiry.
-            </div>
-          </CollapsibleSection>
-
           {/* Barcode labels */}
           <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
@@ -1251,36 +653,15 @@ export default function ProductManager({
               </select>
             </div>
 
-            <div className="mt-4 space-y-4">
+            <div className="mt-4">
               <BarcodeLabelPreview code={form.barcode || form.sku} productName={form.name || 'Product'} sku={form.sku || null} size={labelSize} />
-              {form.variants.filter((variant) => variant.barcode || variant.sku).slice(0, 2).map((variant, index) => (
-                <BarcodeLabelPreview
-                  key={`barcode-preview-${index}`}
-                  code={variant.barcode || variant.sku}
-                  productName={form.name || 'Product'}
-                  variantLabel={toVariantLabel(variant)}
-                  sku={variant.sku || null}
-                  size={labelSize}
-                />
-              ))}
             </div>
 
             {editingId ? (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4">
                 <Link href={`/print/barcode-labels?productId=${editingId}&size=${labelSize}`} target="_blank">
                   <Button type="button">Print product labels</Button>
                 </Link>
-                {products
-                  .find((product) => product.id === editingId)
-                  ?.variants.filter((variant) => variant.barcode || variant.sku)
-                  .slice(0, 2)
-                  .map((variant) => (
-                    <Link key={variant.id} href={`/print/barcode-labels?productId=${editingId}&variantId=${variant.id}&size=${labelSize}`} target="_blank">
-                      <Button type="button" variant="secondary">
-                        Print {toVariantLabel(variant) || 'variant'}
-                      </Button>
-                    </Link>
-                  ))}
               </div>
             ) : null}
           </div>
@@ -1371,11 +752,11 @@ export default function ProductManager({
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-xl font-black text-stone-900">Product catalog</h2>
-            <p className="text-sm text-stone-500">Search, filter, and manage commercial product records with variants and recent changes.</p>
+            <p className="text-sm text-stone-500">Search, filter, and manage commercial product records.</p>
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row">
-            <Input placeholder="Search products, SKU, location, attributes…" value={query} onChange={(event) => setQuery(event.target.value)} className="md:w-72" />
+            <Input placeholder="Search products, SKU, location…" value={query} onChange={(event) => setQuery(event.target.value)} className="md:w-72" />
             <select className={`${selectClassName} md:w-56`} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               <option value="">All categories</option>
               {categories.map((category) => (
@@ -1394,9 +775,7 @@ export default function ProductManager({
                 <tr>
                   <th className="px-4 py-3.5">Product</th>
                   <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">Commercial data</th>
                   <th className="px-4 py-3.5">Location</th>
-                  <th className="px-4 py-3.5">Variants</th>
                   <th className="px-4 py-3.5">Pricing</th>
                   <th className="px-4 py-3.5">Stock</th>
                   <th className="px-4 py-3.5">Status</th>
@@ -1407,7 +786,6 @@ export default function ProductManager({
                 {filtered.map((product) => {
                   const level = getStockLevel(product.stockQty, product.reorderPoint, lowStockThreshold);
                   const margin = getMarginSummary(Number(product.price), Number(product.cost));
-                  const nextExpiryBatch = product.batches.find((batch) => batch.expiryDate && batch.quantity > 0) ?? null;
 
                   return (
                     <tr key={product.id} className="border-t border-stone-200 bg-white transition hover:bg-stone-50/70">
@@ -1421,30 +799,13 @@ export default function ProductManager({
                           <div>
                             <div className="font-semibold text-stone-900">{product.name}</div>
                             <div className="mt-1 font-mono text-[11px] text-stone-400">{product.sku ?? 'No SKU'}</div>
-                            {product.attributes.length > 0 ? (
-                              <div className="mt-1 text-[11px] text-stone-400">
-                                {product.attributes.slice(0, 2).map((a) => `${a.key}: ${a.value}`).join(' · ')}
-                              </div>
+                            {product.barcode ? (
+                              <div className="mt-0.5 font-mono text-[11px] text-stone-400">{product.barcode}</div>
                             ) : null}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-4">{product.category?.name ?? 'Uncategorized'}</td>
-                      <td className="px-4 py-4 text-stone-600">
-                        <div className="font-mono text-xs">{product.sku || 'N/A'} / {product.barcode || 'N/A'}</div>
-                        <div className="mt-1 text-xs text-stone-500">
-                          Base: {product.baseUnitOfMeasure?.name ?? 'Unit not set'}
-                        </div>
-                        <div className="mt-1 text-xs text-stone-500">
-                          {summarizeConversions(
-                            product.uomConversions.map((conversion) => ({
-                              unitName: conversion.unitOfMeasure.name,
-                              ratioToBase: conversion.ratioToBase
-                            })),
-                            product.baseUnitOfMeasure?.name
-                          )}
-                        </div>
-                      </td>
                       <td className="px-4 py-4">
                         {product.location || product.rackNumber ? (
                           <div className="text-sm text-stone-700">
@@ -1454,15 +815,6 @@ export default function ProductManager({
                         ) : (
                           <span className="text-xs text-stone-400">—</span>
                         )}
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <Badge tone="blue">{product.variants.length} variant(s)</Badge>
-                          {product.images.length ? <Badge tone="stone">{product.images.length} image(s)</Badge> : null}
-                        </div>
-                        <div className="mt-2 text-xs text-stone-500">
-                          {product.variants.slice(0, 2).map((variant) => toVariantLabel(variant) || variant.sku || variant.barcode || 'Variant').join(' | ') || 'No variants'}
-                        </div>
                       </td>
                       <td className="px-4 py-4">
                         <div className="font-semibold text-stone-900">{money(product.price, currencySymbol)}</div>
@@ -1479,13 +831,6 @@ export default function ProductManager({
                       </td>
                       <td className="px-4 py-4">
                         <div className="font-semibold text-stone-900">{product.stockQty}</div>
-                        <div className="mt-1 text-xs text-stone-500">
-                          {nextExpiryBatch?.expiryDate
-                            ? `Next expiry ${shortDate(nextExpiryBatch.expiryDate)}`
-                            : product.batches.length
-                              ? `${product.batches.length} batch record(s)`
-                              : 'No batch records'}
-                        </div>
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex flex-wrap gap-2">
