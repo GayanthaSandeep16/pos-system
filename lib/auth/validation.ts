@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PAYMENT_METHODS } from '@/lib/payments';
 import { PERMISSION_KEYS } from '@/lib/permissions';
-import { CREATE_PURCHASE_STATUS_OPTIONS, MANUAL_PURCHASE_STATUS_OPTIONS } from '@/lib/purchases';
+import { PURCHASE_STATUS_OPTIONS } from '@/lib/purchases';
 import { SHOP_TYPE_OPTIONS } from '@/lib/shop-config';
 import {
   DEFAULT_PAYMENT_METHODS,
@@ -134,12 +134,11 @@ export const inventoryAdjustmentSchema = z.object({
 
 export const stockCountCreateSchema = z.object({
   title: z.string().trim().max(120).optional().nullable(),
-  notes: z.string().trim().max(500).optional().nullable(),
-  isBlind: z.coerce.boolean().default(false)
+  notes: z.string().trim().max(500).optional().nullable()
 });
 
 export const stockCountUpdateSchema = z.object({
-  action: z.enum(['SAVE', 'SUBMIT', 'APPROVE', 'POST', 'CANCEL']),
+  action: z.enum(['SAVE', 'POST', 'CANCEL']),
   notes: z.string().trim().max(500).optional().nullable(),
   items: z.array(z.object({
     id: z.string().trim().min(1),
@@ -334,7 +333,6 @@ export const receivablePaymentSchema = z.object({
 
 export const purchaseSchema = z.object({
   supplierId: z.string().trim().min(1),
-  status: z.enum(CREATE_PURCHASE_STATUS_OPTIONS).default('DRAFT'),
   notes: z.string().trim().max(300).optional().nullable(),
   items: z.array(z.object({
     productId: z.string().trim().min(1),
@@ -345,18 +343,13 @@ export const purchaseSchema = z.object({
 
 export const purchaseStatusUpdateSchema = z.object({
   action: z.literal('UPDATE_STATUS'),
-  status: z.enum(MANUAL_PURCHASE_STATUS_OPTIONS),
+  status: z.enum(PURCHASE_STATUS_OPTIONS),
   notes: z.string().trim().max(300).optional().nullable()
 });
 
-export const purchaseReceiptSchema = z.object({
+export const purchaseReceiveSchema = z.object({
   action: z.literal('RECEIVE'),
-  receivedAt: z.string().trim().optional().nullable().or(z.literal('')),
-  notes: z.string().trim().max(300).optional().nullable(),
-  items: z.array(z.object({
-    purchaseItemId: z.string().trim().min(1),
-    qtyReceived: z.coerce.number().positive('Received quantity must be greater than zero.')
-  })).min(1, 'Add at least one received item.')
+  notes: z.string().trim().max(300).optional().nullable()
 });
 
 export const settingSchema = z.object({
@@ -374,18 +367,14 @@ export const settingSchema = z.object({
   receiptHeader: z.string().trim().max(255).optional().nullable(),
   receiptFooter: z.string().trim().max(255).optional().nullable(),
   receiptWidth: z.enum(['58mm', '80mm']),
-  receiptShowBrandMark: z.coerce.boolean().default(false),
   printerSafeMode: z.coerce.boolean().default(true),
   defaultPaymentMethods: z.array(paymentMethodSchema).min(1).default(DEFAULT_PAYMENT_METHODS),
   printerName: z.string().trim().max(120).optional().nullable(),
   printerConnection: z.enum(PRINTER_CONNECTION_OPTIONS).default('MANUAL'),
   cashDrawerKickEnabled: z.coerce.boolean().default(false),
-  barcodeScannerNotes: z.string().trim().max(500).optional().nullable(),
   lowStockEnabled: z.coerce.boolean(),
   lowStockThreshold: z.coerce.number().int().min(0).max(9999),
   reorderSafetyStock: z.coerce.number().int().min(0).max(365).default(3),
-  offlineStockStrict: z.coerce.boolean().default(false),
-  offlineStockMaxAgeMinutes: z.coerce.number().int().min(5).max(1440).default(240),
   openingFloatRequired: z.coerce.boolean(),
   openingFloatAmount: z.coerce.number().min(0).max(999999.99),
   salePrefix: z.string().trim().min(2).max(10).regex(/^[A-Za-z0-9]+$/, 'Use letters or numbers only for the sale prefix'),

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import {
-  purchaseReceiptSchema,
+  purchaseReceiveSchema,
   purchaseStatusUpdateSchema
 } from '@/lib/auth/validation';
 import { requireRole } from '@/lib/authz';
 import { apiErrorResponse } from '@/lib/api';
-import { logActivity } from '@/lib/activity';
 import { normalizeText } from '@/lib/inventory';
+import { logActivity } from '@/lib/activity';
 import {
   getPurchaseDetailOrThrow,
   PurchaseOperationError,
@@ -15,15 +15,6 @@ import {
 } from '@/lib/purchase-operations';
 import { prisma } from '@/lib/prisma';
 import { serializePurchase } from '@/lib/purchases';
-
-function parseDateInput(value: string, label: string) {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new PurchaseOperationError(`Enter a valid ${label}.`);
-  }
-
-  return parsed;
-}
 
 export async function PATCH(
   request: Request,
@@ -87,11 +78,11 @@ export async function PATCH(
           break;
         }
         case 'RECEIVE': {
-          const parsed = purchaseReceiptSchema.safeParse(body);
+          const parsed = purchaseReceiveSchema.safeParse(body);
 
           if (!parsed.success) {
             return NextResponse.json(
-              { error: parsed.error.issues[0]?.message ?? 'Invalid receipt payload.' },
+              { error: parsed.error.issues[0]?.message ?? 'Invalid receive payload.' },
               { status: 400 }
             );
           }
@@ -101,11 +92,7 @@ export async function PATCH(
             purchase: existingPurchase,
             shopId,
             userId,
-            receivedAt: parsed.data.receivedAt
-              ? parseDateInput(parsed.data.receivedAt, 'receive date')
-              : new Date(),
-            notes: parsed.data.notes,
-            items: parsed.data.items
+            notes: parsed.data.notes
           });
 
           break;

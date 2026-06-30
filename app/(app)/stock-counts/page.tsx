@@ -19,12 +19,6 @@ export default async function StockCountsPage() {
           name: true,
           email: true
         }
-      },
-      approvedByUser: {
-        select: {
-          name: true,
-          email: true
-        }
       }
     },
     orderBy: { createdAt: 'desc' },
@@ -35,7 +29,7 @@ export default async function StockCountsPage() {
     <div className="space-y-6">
       <AppHeader
         title="Stock Counts"
-        subtitle="Run formal stock takes with blind count support, per-product count sheets, approval before posting, and a clear variance trail."
+        subtitle="Run formal stock takes with per-product count sheets and a clear variance trail."
       />
 
       <StockCountsManager
@@ -44,17 +38,11 @@ export default async function StockCountsPage() {
           referenceNumber: stockCount.referenceNumber,
           title: stockCount.title,
           status: stockCount.status,
-          isBlind: stockCount.isBlind,
           notes: stockCount.notes,
           createdAt: stockCount.createdAt.toISOString(),
           startedAt: stockCount.startedAt?.toISOString() ?? null,
-          submittedAt: stockCount.submittedAt?.toISOString() ?? null,
-          approvedAt: stockCount.approvedAt?.toISOString() ?? null,
           postedAt: stockCount.postedAt?.toISOString() ?? null,
           createdBy: stockCount.createdByUser.name ?? stockCount.createdByUser.email,
-          approvedBy: stockCount.approvedByUser
-            ? stockCount.approvedByUser.name ?? stockCount.approvedByUser.email
-            : null,
           itemCount: stockCount.items.length,
           countedItemCount: stockCount.items.filter((item) => item.actualQty !== null).length
         }))}

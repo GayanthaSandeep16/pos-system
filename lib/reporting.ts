@@ -1423,7 +1423,7 @@ export async function getSupplierHistoryData(shopId: string) {
     const orders = supplier.purchases;
     const totalSpend = roundCurrency(
       orders
-        .filter((po) => po.status === 'FULLY_RECEIVED' || po.status === 'PARTIALLY_RECEIVED' || po.status === 'CLOSED')
+        .filter((po) => po.status === 'RECEIVED')
         .reduce((sum, po) => sum + Number(po.totalAmount), 0)
     );
     return {
@@ -1433,9 +1433,7 @@ export async function getSupplierHistoryData(shopId: string) {
       email: supplier.email,
       phone: supplier.phone,
       totalOrders: orders.length,
-      receivedOrders: orders.filter(
-        (po) => po.status === 'FULLY_RECEIVED' || po.status === 'PARTIALLY_RECEIVED'
-      ).length,
+      receivedOrders: orders.filter((po) => po.status === 'RECEIVED').length,
       totalSpend,
       lastOrderDate: orders[0]?.createdAt.toISOString() ?? null,
       productPrices: supplier.supplierProductPrices.map((spp) => ({

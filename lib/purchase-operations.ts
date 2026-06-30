@@ -3,9 +3,7 @@ import { logActivity } from '@/lib/activity';
 import { normalizeText, roundCurrency } from '@/lib/inventory';
 import {
   canTransitionPurchaseStatus,
-  derivePurchaseReceiptStatus,
-  getPurchaseRemainingQty,
-  type ManualPurchaseStatus
+  type PurchaseLifecycleStatus
 } from '@/lib/purchases';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -24,29 +22,6 @@ export const purchaseDetailInclude = {
   supplier: true,
   items: {
     orderBy: [{ productName: 'asc' }]
-  },
-  receipts: {
-    include: {
-      receivedByUser: {
-        select: {
-          id: true,
-          name: true,
-          email: true
-        }
-      },
-      items: {
-        include: {
-          product: {
-            select: {
-              id: true,
-              name: true
-            }
-          }
-        },
-        orderBy: [{ createdAt: 'asc' }]
-      }
-    },
-    orderBy: [{ receivedAt: 'desc' }, { createdAt: 'desc' }]
   }
 } satisfies Prisma.PurchaseOrderInclude;
 
@@ -79,14 +54,14 @@ export async function updatePurchaseStatus({
   purchase: PurchaseDetail;
   shopId: string;
   userId: string;
-  nextStatus: ManualPurchaseStatus;
+  nextStatus: PurchaseLifecycleStatus;
   notes?: string | null;
 }) {
-  if (purchase.status === 'CANCELLED' || purchase.status === 'CLOSED') {
+  if (purchase.status === 'CANCELLED' || purchase.status === 'RECEIVED') {
     throw new PurchaseOperationError('This purchase is already in a final state.');
   }
 
-  if (!canTransitionPurchaseStatus(purchase.status, nextStatus)) {
+  if (!canTransitionPurchaseStatus(purchase.status as PurchaseLifecycleStatus, nextStatus)) {
     throw new PurchaseOperationError(
       `Cannot move a ${purchase.status.replaceAll('_', ' ').toLowerCase()} purchase to ${nextStatus.replaceAll('_', ' ').toLowerCase()}.`
     );
@@ -118,26 +93,18 @@ export async function receivePurchaseOrder({
   purchase,
   shopId,
   userId,
-  receivedAt,
-  notes,
-  items
+  notes
 }: {
   tx: Prisma.TransactionClient;
   purchase: PurchaseDetail;
   shopId: string;
   userId: string;
-  receivedAt: Date;
   notes?: string | null;
-  items: Array<{
-    purchaseItemId: string;
-    qtyReceived: number;
-  }>;
 }) {
-  if (purchase.status === 'CANCELLED' || purchase.status === 'CLOSED') {
+  if (purchase.status === 'CANCELLED' || purchase.status === 'RECEIVED') {
     throw new PurchaseOperationError('Finalized purchases cannot receive stock.');
   }
 
-  const purchaseItemMap = new Map(purchase.items.map((item) => [item.id, item]));
   const productIds = [...new Set(purchase.items.map((item) => item.productId))];
   const products = await tx.product.findMany({
     where: { id: { in: productIds } },
@@ -145,74 +112,26 @@ export async function receivePurchaseOrder({
   });
   const productMap = new Map(products.map((product) => [product.id, product]));
 
-  const normalizedReceiptItems = items.map((entry) => {
-    const purchaseItem = purchaseItemMap.get(entry.purchaseItemId);
-    if (!purchaseItem) {
-      throw new PurchaseOperationError('One or more received items no longer match this purchase.', 404);
-    }
+  const receivedAt = new Date();
 
-    const remaining = getPurchaseRemainingQty({
-      qty: Number(purchaseItem.qty),
-      receivedBaseQty: Number(purchaseItem.receivedBaseQty)
-    });
-    if (entry.qtyReceived > remaining) {
-      throw new PurchaseOperationError(
-        `Cannot receive more than the remaining quantity for ${purchaseItem.productName}.`
-      );
-    }
-
-    return { ...entry, purchaseItem };
-  });
-
-  if (!normalizedReceiptItems.length) {
-    throw new PurchaseOperationError('Add at least one item to receive.');
-  }
-
-  const receipt = await tx.purchaseReceipt.create({
-    data: {
-      shopId,
-      purchaseId: purchase.id,
-      receivedByUserId: userId,
-      receivedAt,
-      notes: normalizeText(notes),
-      items: {
-        create: normalizedReceiptItems.map((item) => ({
-          purchaseItemId: item.purchaseItem.id,
-          productId: item.purchaseItem.productId,
-          qtyReceived: item.qtyReceived
-        }))
-      }
-    }
-  });
-
-  const nextItemState = new Map(
-    purchase.items.map((item) => [
-      item.id,
-      {
-        ...item,
-        qty: Number(item.qty),
-        receivedBaseQty: Number(item.receivedBaseQty)
-      }
-    ])
-  );
-
-  for (const item of normalizedReceiptItems) {
-    const product = productMap.get(item.purchaseItem.productId);
+  for (const item of purchase.items) {
+    const product = productMap.get(item.productId);
     if (!product) {
       throw new PurchaseOperationError('One or more products on this purchase no longer exist.', 404);
     }
 
-    const unitCost = roundCurrency(Number(item.purchaseItem.unitCost.toString()));
+    const qtyReceived = Number(item.qty);
+    const unitCost = roundCurrency(Number(item.unitCost.toString()));
     const currentQty = Number(product.stockQty);
-    const totalQty = currentQty + item.qtyReceived;
+    const totalQty = currentQty + qtyReceived;
     const wacCost = totalQty > 0
-      ? roundCurrency((currentQty * Number(product.cost) + item.qtyReceived * unitCost) / totalQty)
+      ? roundCurrency((currentQty * Number(product.cost) + qtyReceived * unitCost) / totalQty)
       : unitCost;
 
     if (Number(product.cost.toString()) !== wacCost) {
       await tx.productCostHistory.create({
         data: {
-          productId: item.purchaseItem.productId,
+          productId: item.productId,
           previousCost: product.cost,
           newCost: wacCost,
           effectiveDate: receivedAt,
@@ -223,20 +142,14 @@ export async function receivePurchaseOrder({
     }
 
     await tx.purchaseItem.update({
-      where: { id: item.purchaseItem.id },
-      data: {
-        receivedBaseQty: {
-          increment: item.qtyReceived
-        }
-      }
+      where: { id: item.id },
+      data: { receivedBaseQty: qtyReceived }
     });
 
     await tx.product.update({
-      where: { id: item.purchaseItem.productId },
+      where: { id: item.productId },
       data: {
-        stockQty: {
-          increment: item.qtyReceived
-        },
+        stockQty: { increment: qtyReceived },
         cost: wacCost
       }
     });
@@ -244,29 +157,22 @@ export async function receivePurchaseOrder({
     await tx.inventoryMovement.create({
       data: {
         shopId,
-        productId: item.purchaseItem.productId,
+        productId: item.productId,
         type: 'PURCHASE_RECEIVED',
-        qtyChange: item.qtyReceived,
+        qtyChange: qtyReceived,
         referenceId: purchase.id,
         userId,
-        notes: `Purchase ${purchase.purchaseNumber} receipt (qty ${item.qtyReceived})`
+        notes: `Purchase ${purchase.purchaseNumber} received (qty ${qtyReceived})`
       }
     });
-
-    const current = nextItemState.get(item.purchaseItem.id);
-    if (current) {
-      current.receivedBaseQty += item.qtyReceived;
-    }
   }
-
-  const nextStatus =
-    derivePurchaseReceiptStatus([...nextItemState.values()]) ?? purchase.status;
 
   await tx.purchaseOrder.update({
     where: { id: purchase.id },
     data: {
-      status: nextStatus,
-      receivedAt
+      status: 'RECEIVED',
+      receivedAt,
+      notes: notes !== undefined ? normalizeText(notes) : purchase.notes
     }
   });
 
@@ -274,19 +180,13 @@ export async function receivePurchaseOrder({
     tx,
     shopId,
     userId,
-    action: nextStatus === 'FULLY_RECEIVED' ? 'PURCHASE_FULLY_RECEIVED' : 'PURCHASE_PARTIALLY_RECEIVED',
+    action: 'PURCHASE_RECEIVED',
     entityType: 'PurchaseOrder',
     entityId: purchase.id,
-    description:
-      nextStatus === 'FULLY_RECEIVED'
-        ? `Fully received purchase ${purchase.purchaseNumber}.`
-        : `Recorded a partial delivery for purchase ${purchase.purchaseNumber}.`,
+    description: `Received purchase ${purchase.purchaseNumber} in full.`,
     metadata: {
-      receiptId: receipt.id,
-      receivedLineCount: normalizedReceiptItems.length,
-      receivedQty: normalizedReceiptItems.reduce((sum, item) => sum + item.qtyReceived, 0)
+      receivedLineCount: purchase.items.length,
+      receivedQty: purchase.items.reduce((sum, item) => sum + Number(item.qty), 0)
     }
   });
-
-  return receipt;
 }

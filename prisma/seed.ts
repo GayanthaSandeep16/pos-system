@@ -466,7 +466,7 @@ async function main() {
       shopId: shop.id,
       supplierId: materialsSupplier.id,
       purchaseNumber: 'PO-20260601-0001',
-      status: PurchaseStatus.FULLY_RECEIVED,
+      status: PurchaseStatus.RECEIVED,
       totalAmount: 36570,
       receivedAt: new Date(),
       notes: 'Initial stock replenishment — cement, paint, PVC pipe',
@@ -509,23 +509,6 @@ async function main() {
     },
     include: {
       items: true
-    }
-  });
-
-  await prisma.purchaseReceipt.create({
-    data: {
-      shopId: shop.id,
-      purchaseId: purchase.id,
-      receivedByUserId: manager.id,
-      receivedAt: purchase.receivedAt ?? new Date(),
-      notes: 'Full delivery received at main branch',
-      items: {
-        create: purchase.items.map((item) => ({
-          purchaseItemId: item.id,
-          productId: item.productId,
-          qtyReceived: item.qty
-        }))
-      }
     }
   });
 
@@ -754,8 +737,7 @@ async function main() {
   // --- Worker jobs ---
   await prisma.workerJob.createMany({
     data: [
-      { shopId: shop.id, type: WorkerJobType.LOW_STOCK_SCAN },
-      { shopId: shop.id, type: WorkerJobType.DAILY_SUMMARY }
+      { shopId: shop.id, type: WorkerJobType.LOW_STOCK_SCAN }
     ]
   });
 

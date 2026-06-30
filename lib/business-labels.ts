@@ -65,10 +65,6 @@ export function getStockCountStatusLabel(status: string | null | undefined) {
       return 'Planned';
     case 'IN_PROGRESS':
       return 'Counting in progress';
-    case 'SUBMITTED':
-      return 'Awaiting approval';
-    case 'APPROVED':
-      return 'Ready to post';
     case 'POSTED':
       return 'Posted to inventory';
     case 'CANCELLED':

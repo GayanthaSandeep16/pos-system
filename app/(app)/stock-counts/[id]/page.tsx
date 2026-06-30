@@ -26,7 +26,7 @@ export default async function StockCountDetailPage({
     <div className="space-y-6">
       <AppHeader
         title={`Stock Count ${stockCount.referenceNumber}`}
-        subtitle="Capture physical counts, compare actuals against expectations, then route the variance through approval before posting inventory changes."
+        subtitle="Capture physical counts, compare actuals against expectations, then post variances directly to inventory."
       />
 
       <StockCountDetailManager

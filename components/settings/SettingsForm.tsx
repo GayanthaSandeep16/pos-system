@@ -33,18 +33,14 @@ type Props = {
     receiptHeader: string | null;
     receiptFooter: string | null;
     receiptWidth: ReceiptWidth;
-    receiptShowBrandMark: boolean;
     printerSafeMode: boolean;
     defaultPaymentMethods: PaymentMethod[];
     printerName: string;
     printerConnection: PrinterConnectionValue;
     cashDrawerKickEnabled: boolean;
-    barcodeScannerNotes: string;
     lowStockEnabled: boolean;
     lowStockThreshold: number;
     reorderSafetyStock: number;
-    offlineStockStrict: boolean;
-    offlineStockMaxAgeMinutes: number;
     openingFloatRequired: boolean;
     openingFloatAmount: string;
     salePrefix: string;
@@ -102,7 +98,6 @@ export default function SettingsForm({ initialValues }: Props) {
         taxRate: Number(form.taxRate),
         lowStockThreshold: Number(form.lowStockThreshold),
         reorderSafetyStock: Number(form.reorderSafetyStock),
-        offlineStockMaxAgeMinutes: Number(form.offlineStockMaxAgeMinutes),
         openingFloatAmount: Number(form.openingFloatAmount)
       })
     });
@@ -260,20 +255,6 @@ export default function SettingsForm({ initialValues }: Props) {
               />
               Enable low-stock alerts
             </label>
-            <Input
-              type="number"
-              placeholder="Offline stock max age (minutes)"
-              value={String(form.offlineStockMaxAgeMinutes)}
-              onChange={(event) => setForm((current) => ({ ...current, offlineStockMaxAgeMinutes: Number(event.target.value) }))}
-            />
-            <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-              <input
-                type="checkbox"
-                checked={form.offlineStockStrict}
-                onChange={(event) => setForm((current) => ({ ...current, offlineStockStrict: event.target.checked }))}
-              />
-              Block offline checkout when branch stock is stale
-            </label>
           </div>
         </div>
       </Section>
@@ -326,14 +307,6 @@ export default function SettingsForm({ initialValues }: Props) {
           <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
             <input
               type="checkbox"
-              checked={form.receiptShowBrandMark}
-              onChange={(event) => setForm((current) => ({ ...current, receiptShowBrandMark: event.target.checked }))}
-            />
-            Show the branch brand mark on thermal receipts
-          </label>
-          <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
-            <input
-              type="checkbox"
               checked={form.printerSafeMode}
               onChange={(event) => setForm((current) => ({ ...current, printerSafeMode: event.target.checked }))}
             />
@@ -362,14 +335,6 @@ export default function SettingsForm({ initialValues }: Props) {
               placeholder="Receipt footer"
               value={form.receiptFooter ?? ''}
               onChange={(event) => setForm((current) => ({ ...current, receiptFooter: event.target.value }))}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <textarea
-              className="min-h-24 w-full rounded-2xl border border-stone-200 bg-white/88 px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 hover:border-stone-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-              placeholder="Barcode scanner notes, printer notes, or cashier guidance"
-              value={form.barcodeScannerNotes}
-              onChange={(event) => setForm((current) => ({ ...current, barcodeScannerNotes: event.target.value }))}
             />
           </div>
           <div className="md:col-span-2 rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-sm text-stone-600">

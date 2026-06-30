@@ -58,84 +58,39 @@ export async function ensureOperationalNotifications(shopId: string) {
     }
   });
 
-  if (settings?.lowStockEnabled) {
-    const lowStockProducts = await prisma.product.findMany({
-      where: {
-        shopId,
-        isActive: true,
-        stockQty: { lte: settings.lowStockThreshold }
-      },
-      orderBy: [{ stockQty: 'asc' }, { name: 'asc' }],
-      take: 5,
-      select: {
-        id: true,
-        name: true,
-        stockQty: true
-      }
-    });
-
-    for (const product of lowStockProducts) {
-      await createNotificationOncePerDay({
-        shopId,
-        type: NotificationType.LOW_STOCK,
-        title: `Low stock: ${product.name}`,
-        message: `${product.name} is down to ${product.stockQty} unit(s). Review inventory and replenish before it blocks checkout.`
-      });
-    }
+  if (!settings?.lowStockEnabled) {
+    return;
   }
 
-  const dayStart = startOfToday();
-  const [sales, purchaseReceipts] = await Promise.all([
-    prisma.sale.aggregate({
-      where: { shopId, status: 'COMPLETED', createdAt: { gte: dayStart } },
-      _count: true,
-      _sum: { totalAmount: true }
-    }),
-    prisma.purchaseReceipt.findMany({
-      where: { shopId, receivedAt: { gte: dayStart } },
-      select: {
-        purchaseId: true,
-        items: {
-          select: {
-            qtyReceived: true,
-            purchaseItem: {
-              select: {
-                unitCost: true
-              }
-            }
-          }
-        }
-      }
-    })
-  ]);
-
-  const purchaseSpend = purchaseReceipts.reduce(
-    (sum, receipt) =>
-      sum +
-      receipt.items.reduce(
-        (receiptSum, item) => receiptSum + Number(item.qtyReceived) * Number(item.purchaseItem.unitCost.toString()),
-        0
-      ),
-    0
-  );
-
-  const purchaseCount = new Set(purchaseReceipts.map((receipt) => receipt.purchaseId)).size;
-  const currency = settings?.currencySymbol ?? 'PHP ';
-
-  await createNotificationOncePerDay({
-    shopId,
-    type: NotificationType.DAILY_SUMMARY,
-    title: 'Daily summary',
-    message: `Sales today: ${sales._count} transaction(s), revenue ${currency}${Number(sales._sum.totalAmount ?? 0).toFixed(2)}. Purchases received: ${purchaseCount}, spend ${currency}${purchaseSpend.toFixed(2)}.`
+  const lowStockProducts = await prisma.product.findMany({
+    where: {
+      shopId,
+      isActive: true,
+      stockQty: { lte: settings.lowStockThreshold }
+    },
+    orderBy: [{ stockQty: 'asc' }, { name: 'asc' }],
+    take: 5,
+    select: {
+      id: true,
+      name: true,
+      stockQty: true
+    }
   });
+
+  for (const product of lowStockProducts) {
+    await createNotificationOncePerDay({
+      shopId,
+      type: NotificationType.LOW_STOCK,
+      title: `Low stock: ${product.name}`,
+      message: `${product.name} is down to ${product.stockQty} unit(s). Review inventory and replenish before it blocks checkout.`
+    });
+  }
 }
 
 export function getNotificationHref(type: NotificationType | string) {
   switch (type) {
     case 'LOW_STOCK':
       return '/inventory';
-    case 'DAILY_SUMMARY':
-      return '/dashboard';
     default:
       return '/activity';
   }

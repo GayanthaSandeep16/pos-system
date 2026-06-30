@@ -25,8 +25,7 @@ export async function POST(request: Request) {
       shopId,
       createdByUserId: userId,
       title: parsed.data.title,
-      notes: parsed.data.notes,
-      isBlind: parsed.data.isBlind
+      notes: parsed.data.notes
     });
 
     return NextResponse.json(

@@ -72,65 +72,6 @@ async function lowStockScan(jobId: string, shopId: string) {
   });
 }
 
-async function dailySummary(jobId: string, shopId: string) {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const settings = await prisma.shopSetting.findUnique({ where: { shopId } });
-
-  const [sales, purchaseReceipts] = await Promise.all([
-    prisma.sale.aggregate({
-      where: { shopId, status: 'COMPLETED', createdAt: { gte: start } },
-      _count: true,
-      _sum: { totalAmount: true }
-    }),
-    prisma.purchaseReceipt.findMany({
-      where: { shopId, receivedAt: { gte: start } },
-      select: {
-        purchaseId: true,
-        items: {
-          select: {
-            qtyReceived: true,
-            purchaseItem: {
-              select: {
-                unitCost: true
-              }
-            }
-          }
-        }
-      }
-    })
-  ]);
-
-  const purchaseSpend = purchaseReceipts.reduce(
-    (sum, receipt) =>
-      sum +
-      receipt.items.reduce(
-        (receiptSum, item) => receiptSum + Number(item.qtyReceived) * Number(item.purchaseItem.unitCost.toString()),
-        0
-      ),
-    0
-  );
-  const purchaseCount = new Set(purchaseReceipts.map((receipt) => receipt.purchaseId)).size;
-  const currency = settings?.currencySymbol ?? 'PHP ';
-
-  await createNotificationOncePerDay({
-    shopId,
-    type: NotificationType.DAILY_SUMMARY,
-    title: 'Daily summary generated',
-    message: `Sales today: ${sales._count} transaction(s), revenue ${currency}${Number(sales._sum.totalAmount ?? 0).toFixed(2)}. Purchases received: ${purchaseCount}, spend ${currency}${purchaseSpend.toFixed(2)}.`
-  });
-
-  await prisma.activityLog.create({
-    data: {
-      shopId,
-      action: 'DAILY_SUMMARY_GENERATED',
-      entityType: 'WorkerJob',
-      entityId: jobId,
-      description: 'Worker generated the daily summary.'
-    }
-  });
-}
-
 async function processJob() {
   const job = await prisma.workerJob.findFirst({
     where: { status: WorkerJobStatus.QUEUED, runAt: { lte: new Date() } },
@@ -153,10 +94,6 @@ async function processJob() {
 
     if (job.type === WorkerJobType.LOW_STOCK_SCAN) {
       await lowStockScan(job.id, job.shopId);
-    }
-
-    if (job.type === WorkerJobType.DAILY_SUMMARY) {
-      await dailySummary(job.id, job.shopId);
     }
 
     await prisma.workerJob.update({

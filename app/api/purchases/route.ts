@@ -9,8 +9,7 @@ import { collapsePurchaseItems, normalizeText, roundCurrency } from '@/lib/inven
 import {
   getPurchaseDetailOrThrow,
   purchaseDetailInclude,
-  PurchaseOperationError,
-  receivePurchaseOrder
+  PurchaseOperationError
 } from '@/lib/purchase-operations';
 import { prisma } from '@/lib/prisma';
 import { serializePurchase } from '@/lib/purchases';
@@ -87,7 +86,6 @@ export async function POST(request: Request) {
     const totalAmount = roundCurrency(
       items.reduce((sum, item) => sum + item.qty * item.unitCost, 0)
     );
-    const createStatus = parsed.data.status === 'DRAFT' ? 'DRAFT' : 'SENT';
 
     const purchase = await prisma.$transaction(async (tx) => {
       const purchaseNumber = await getNextDocumentNumber(tx, {
@@ -101,7 +99,7 @@ export async function POST(request: Request) {
           shopId,
           supplierId: supplier.id,
           purchaseNumber,
-          status: createStatus,
+          status: 'DRAFT',
           totalAmount,
           notes: normalizeText(parsed.data.notes),
           items: {
@@ -124,35 +122,16 @@ export async function POST(request: Request) {
         tx,
         shopId,
         userId,
-        action: createStatus === 'DRAFT' ? 'PURCHASE_DRAFTED' : 'PURCHASE_CREATED',
+        action: 'PURCHASE_DRAFTED',
         entityType: 'PurchaseOrder',
         entityId: purchaseRecord.id,
-        description:
-          createStatus === 'DRAFT'
-            ? `Created draft purchase ${purchaseRecord.purchaseNumber}.`
-            : `Created purchase ${purchaseRecord.purchaseNumber} and marked it as sent.`,
+        description: `Created draft purchase ${purchaseRecord.purchaseNumber}.`,
         metadata: {
           totalAmount,
           lineCount: items.length,
           supplierName: supplier.name
         }
       });
-
-      if (parsed.data.status === 'FULLY_RECEIVED') {
-        const purchaseDetail = await getPurchaseDetailOrThrow(tx, purchaseRecord.id, shopId);
-        await receivePurchaseOrder({
-          tx,
-          purchase: purchaseDetail,
-          shopId,
-          userId,
-          receivedAt: new Date(),
-          notes: parsed.data.notes,
-          items: purchaseDetail.items.map((item) => ({
-            purchaseItemId: item.id,
-            qtyReceived: Number(item.qty)
-          }))
-        });
-      }
 
       return getPurchaseDetailOrThrow(tx, purchaseRecord.id, shopId);
     });

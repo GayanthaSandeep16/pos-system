@@ -49,11 +49,8 @@ enum SaleStatus {
 
 enum PurchaseStatus {
   DRAFT
-  SENT
-  PARTIALLY_RECEIVED
-  FULLY_RECEIVED
+  RECEIVED
   CANCELLED
-  CLOSED
 }
 
 enum SupplierReturnStatus {
@@ -110,13 +107,11 @@ enum CustomerCreditStatus {
 
 enum NotificationType {
   LOW_STOCK
-  DAILY_SUMMARY
   SYSTEM
 }
 
 enum WorkerJobType {
   LOW_STOCK_SCAN
-  DAILY_SUMMARY
 }
 
 enum WorkerJobStatus {
@@ -137,8 +132,6 @@ enum DocumentSequenceType {
 enum StockCountStatus {
   DRAFT
   IN_PROGRESS
-  SUBMITTED
-  APPROVED
   POSTED
   CANCELLED
 }
@@ -203,8 +196,6 @@ model User {
   createdSaleAdjustments    SaleAdjustment[]         @relation("SaleAdjustmentCreatedBy")
   approvedSaleAdjustments   SaleAdjustment[]         @relation("SaleAdjustmentApprovedBy")
   createdStockCounts        StockCount[]             @relation("StockCountCreatedBy")
-  approvedStockCounts       StockCount[]             @relation("StockCountApprovedBy")
-  receivedPurchaseReceipts  PurchaseReceipt[]        @relation("PurchaseReceiptReceivedBy")
   createdSupplierReturns    SupplierReturn[]         @relation("SupplierReturnCreatedBy")
   approvedSupplierReturns   SupplierReturn[]         @relation("SupplierReturnApprovedBy")
   createdReceivablePayments ReceivablePayment[]      @relation("ReceivablePaymentCreatedBy")
@@ -255,7 +246,6 @@ model Shop {
   suppliers             Supplier[]
   supplierReturns       SupplierReturn[]
   purchases             PurchaseOrder[]
-  purchaseReceipts      PurchaseReceipt[]
   cashSessions          CashSession[]
   cashMovements         CashMovement[]
   settings              ShopSetting?
@@ -364,7 +354,6 @@ model Product {
   adjustmentItems       SaleAdjustmentItem[]
   stockCountItems       StockCountItem[]
   purchaseItems         PurchaseItem[]
-  purchaseReceiptItems  PurchaseReceiptItem[]
   supplierReturnItems   SupplierReturnItem[]
   inventoryMoves        InventoryMovement[]
   supplierProductPrices SupplierProductPrice[]
@@ -558,25 +547,20 @@ model RefundPayment {
 }
 
 model StockCount {
-  id               String           @id @default(cuid())
-  shopId           String
-  createdByUserId  String
-  approvedByUserId String?
-  referenceNumber  String
-  title            String?
-  status           StockCountStatus @default(DRAFT)
-  isBlind          Boolean          @default(false)
-  startedAt        DateTime?
-  submittedAt      DateTime?
-  approvedAt       DateTime?
-  postedAt         DateTime?
-  notes            String?
-  shop             Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  createdByUser    User             @relation("StockCountCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  approvedByUser   User?            @relation("StockCountApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-  items            StockCountItem[]
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id              String           @id @default(cuid())
+  shopId          String
+  createdByUserId String
+  referenceNumber String
+  title           String?
+  status          StockCountStatus @default(DRAFT)
+  startedAt       DateTime?
+  postedAt        DateTime?
+  notes           String?
+  shop            Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdByUser   User             @relation("StockCountCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  items           StockCountItem[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@unique([shopId, referenceNumber])
   @@index([shopId, createdAt])
@@ -764,7 +748,6 @@ model PurchaseOrder {
   supplier       Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   shop           Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
   items          PurchaseItem[]
-  receipts       PurchaseReceipt[]
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -783,44 +766,9 @@ model PurchaseItem {
   lineTotal       Decimal               @db.Decimal(12, 2)
   purchase        PurchaseOrder         @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   product         Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
-  receiptItems    PurchaseReceiptItem[]
 
   @@index([purchaseId])
   @@index([productId])
-}
-
-model PurchaseReceipt {
-  id               String                @id @default(cuid())
-  shopId           String
-  purchaseId       String
-  receivedByUserId String
-  receivedAt       DateTime              @default(now())
-  notes            String?
-  shop             Shop                  @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  purchase         PurchaseOrder         @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-  receivedByUser   User                  @relation("PurchaseReceiptReceivedBy", fields: [receivedByUserId], references: [id], onDelete: Restrict)
-  items            PurchaseReceiptItem[]
-  createdAt        DateTime              @default(now())
-
-  @@index([shopId, receivedAt])
-  @@index([purchaseId, receivedAt])
-  @@index([receivedByUserId, receivedAt])
-}
-
-model PurchaseReceiptItem {
-  id                String          @id @default(cuid())
-  purchaseReceiptId String
-  purchaseItemId    String
-  productId         String
-  qtyReceived       Decimal         @db.Decimal(12, 4)
-  purchaseReceipt   PurchaseReceipt @relation(fields: [purchaseReceiptId], references: [id], onDelete: Cascade)
-  purchaseItem      PurchaseItem    @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
-  product           Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
-  createdAt         DateTime        @default(now())
-
-  @@unique([purchaseReceiptId, purchaseItemId])
-  @@index([purchaseItemId, createdAt])
-  @@index([productId, createdAt])
 }
 
 model SupplierReturn {
