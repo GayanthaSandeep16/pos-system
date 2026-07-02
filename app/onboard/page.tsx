@@ -43,7 +43,7 @@ export default function OnboardPage() {
   const [form, setForm] = useState({
     shopName: '',
     legalBusinessName: '',
-    posType: 'GENERAL_RETAIL' as SupportedShopType,
+    posType: 'HARDWARE' as SupportedShopType,
     phone: '',
     email: '',
     address: '',
@@ -56,7 +56,7 @@ export default function OnboardPage() {
     receiptHeader: 'Thank you for shopping with us!',
     receiptFooter: 'Please come again.',
     receiptWidth: '80mm' as '58mm' | '80mm',
-    lowStockThreshold: String(getShopTypeDefaults('GENERAL_RETAIL').lowStockThreshold),
+    lowStockThreshold: String(getShopTypeDefaults('HARDWARE').lowStockThreshold),
     defaultPaymentMethods: [...DEFAULT_PAYMENT_METHODS] as PaymentMethod[],
     openingFloatRequired: true,
     openingFloatAmount: '0',
@@ -64,9 +64,9 @@ export default function OnboardPage() {
     printerConnection: 'MANUAL' as PrinterConnectionValue,
     barcodeScannerNotes: 'Scan barcode or SKU, then press Enter to add the item quickly at checkout.'
   });
-  const [categories, setCategories] = useState(() => createCategoryRows('GENERAL_RETAIL'));
-  const [suppliers, setSuppliers] = useState(() => createSupplierRows('GENERAL_RETAIL'));
-  const [products, setProducts] = useState(() => createProductRows('GENERAL_RETAIL'));
+  const [categories, setCategories] = useState(() => createCategoryRows('HARDWARE'));
+  const [suppliers, setSuppliers] = useState(() => createSupplierRows('HARDWARE'));
+  const [products, setProducts] = useState(() => createProductRows('HARDWARE'));
 
   const selectedShopType = useMemo(() => getShopTypeDefaults(form.posType), [form.posType]);
 

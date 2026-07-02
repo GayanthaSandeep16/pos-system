@@ -23,7 +23,6 @@ function serializeProduct(product: {
     effectiveDate: Date;
     createdAt: Date;
   }>;
-  images: Array<{ createdAt: Date }>;
 }) {
   return {
     ...product,
@@ -44,10 +43,6 @@ function serializeProduct(product: {
       newCost: entry.newCost.toString(),
       effectiveDate: entry.effectiveDate.toISOString(),
       createdAt: entry.createdAt.toISOString()
-    })),
-    images: product.images.map((image) => ({
-      ...image,
-      createdAt: image.createdAt.toISOString()
     }))
   };
 }
@@ -59,9 +54,6 @@ export async function GET() {
       where: { shopId },
       include: {
         category: true,
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
-        },
         priceHistory: {
           include: {
             changedByUser: {
@@ -111,11 +103,7 @@ export async function POST(request: Request) {
       barcode: normalizeText(parsed.data.barcode),
       categoryId: normalizeText(parsed.data.categoryId),
       changeNote: normalizeText(parsed.data.changeNote),
-      images: parsed.data.images.map((image) => ({
-        imageUrl: image.imageUrl.trim(),
-        altText: normalizeText(image.altText),
-        sortOrder: image.sortOrder
-      }))
+      imageUrl: parsed.data.imageUrl?.trim() || null
     };
 
     const [category, duplicateByName, duplicateBySku, duplicateByBarcode] = await Promise.all([
@@ -183,13 +171,7 @@ export async function POST(request: Request) {
           reorderPoint: payload.reorderPoint,
           location: normalizeText(payload.location),
           rackNumber: normalizeText(payload.rackNumber),
-          images: {
-            create: payload.images.map((image) => ({
-              imageUrl: image.imageUrl,
-              altText: image.altText,
-              sortOrder: image.sortOrder
-            }))
-          },
+          imageUrl: payload.imageUrl,
           isActive: payload.isActive
         },
         include: {
@@ -198,9 +180,6 @@ export async function POST(request: Request) {
               id: true,
               name: true
             }
-          },
-          images: {
-            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
           },
           priceHistory: {
             include: {
@@ -247,7 +226,7 @@ export async function POST(request: Request) {
         metadata: {
           isActive: createdProduct.isActive,
           stockQty: createdProduct.stockQty,
-          imageCount: createdProduct.images.length
+          hasImage: Boolean(createdProduct.imageUrl)
         }
       });
 

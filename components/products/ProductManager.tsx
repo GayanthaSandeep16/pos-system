@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -13,13 +13,6 @@ import { getMarginSummary } from '@/lib/product-merchandising';
 
 type Category = { id: string; name: string; parentId: string | null };
 
-type ProductImage = {
-  id: string;
-  imageUrl: string;
-  altText: string | null;
-  sortOrder: number;
-  createdAt: string;
-};
 type HistoryUser = { id: string; name: string | null; email: string };
 type PriceHistory = {
   id: string;
@@ -52,17 +45,11 @@ type Product = {
   reorderPoint: number;
   location: string | null;
   rackNumber: string | null;
+  imageUrl: string | null;
   isActive: boolean;
-  images: ProductImage[];
   priceHistory: PriceHistory[];
   costHistory: CostHistory[];
   category?: { id: string; name: string } | null;
-};
-
-type ImageDraft = {
-  imageUrl: string;
-  altText: string;
-  sortOrder: string;
 };
 
 const selectClassName =
@@ -72,75 +59,6 @@ function FieldLabel({ children }: { children: ReactNode }) {
   return <label className="mb-2 block text-sm font-semibold text-stone-700">{children}</label>;
 }
 
-function CollapsibleSection({
-  label,
-  title,
-  badge,
-  expanded,
-  onToggle,
-  children,
-  action
-}: {
-  label: string;
-  title: string;
-  badge?: string;
-  expanded: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="rounded-[26px] border border-stone-200 bg-white/70">
-      <div className="flex w-full items-center gap-3 px-4 py-4 sm:px-5">
-        <button
-          type="button"
-          className="flex flex-1 items-center gap-3 text-left min-w-0"
-          onClick={onToggle}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">{label}</div>
-            <div className="mt-0.5 text-base font-black text-stone-900">{title}</div>
-          </div>
-          {badge ? (
-            <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">{badge}</span>
-          ) : null}
-        </button>
-        <div className="flex shrink-0 items-center gap-2">
-          {action && expanded ? action : null}
-          <button
-            type="button"
-            onClick={onToggle}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-600 transition"
-            aria-label={expanded ? 'Collapse section' : 'Expand section'}
-          >
-            <svg
-              className={`h-5 w-5 transition-transform ${expanded ? 'rotate-180' : ''}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      {expanded ? (
-        <div className="border-t border-stone-100 px-4 pb-4 pt-4 sm:px-5">
-          {children}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function emptyImage(sortOrder = 0): ImageDraft {
-  return {
-    imageUrl: '',
-    altText: '',
-    sortOrder: String(sortOrder)
-  };
-}
 
 async function uploadProductImage(file: File) {
   const formData = new FormData();
@@ -180,7 +98,6 @@ export default function ProductManager({
   const [categoryFilter, setCategoryFilter] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [labelSize, setLabelSize] = useState<BarcodeLabelSize>('medium');
-  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
     categoryId: '',
@@ -195,15 +112,14 @@ export default function ProductManager({
     location: '',
     rackNumber: '',
     changeNote: '',
-    images: [] as ImageDraft[],
+    imageUrl: '',
     isActive: true
   });
 
-  const [imagesExpanded, setImagesExpanded] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
-  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const filtered = useMemo(() => {
     const term = query.toLowerCase().trim();
@@ -250,13 +166,9 @@ export default function ProductManager({
       location: '',
       rackNumber: '',
       changeNote: '',
-      images: [],
+      imageUrl: '',
       isActive: true
     });
-    setImagesExpanded(false);
-    if (uploadInputRef.current) {
-      uploadInputRef.current.value = '';
-    }
   }
 
   function beginEdit(product: Product) {
@@ -276,55 +188,10 @@ export default function ProductManager({
       location: product.location ?? '',
       rackNumber: product.rackNumber ?? '',
       changeNote: '',
-      images: product.images.map((image) => ({
-        imageUrl: image.imageUrl,
-        altText: image.altText ?? '',
-        sortOrder: String(image.sortOrder)
-      })),
+      imageUrl: product.imageUrl ?? '',
       isActive: product.isActive
     });
-    setImagesExpanded(product.images.length > 0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  async function addUploadedImages(files: FileList | null) {
-    if (!files?.length) {
-      return;
-    }
-
-    const remainingSlots = Math.max(0, 6 - form.images.length);
-    if (!remainingSlots) {
-      setError('You can only add up to 6 images per product.');
-      if (uploadInputRef.current) {
-        uploadInputRef.current.value = '';
-      }
-      return;
-    }
-
-    const selectedFiles = Array.from(files).slice(0, remainingSlots);
-    setUploadingImages(true);
-    setError('');
-
-    try {
-      const uploadedImageUrls = await Promise.all(selectedFiles.map((file) => uploadProductImage(file)));
-      setForm((current) => ({
-        ...current,
-        images: [
-          ...current.images,
-          ...uploadedImageUrls.map((imageUrl, index) => ({
-            ...emptyImage(current.images.length + index),
-            imageUrl
-          }))
-        ]
-      }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to upload one or more images.');
-    } finally {
-      setUploadingImages(false);
-      if (uploadInputRef.current) {
-        uploadInputRef.current.value = '';
-      }
-    }
   }
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
@@ -352,13 +219,6 @@ export default function ProductManager({
       return;
     }
 
-    for (const image of form.images) {
-      if (!image.imageUrl.trim()) {
-        setError('Remove blank image rows or upload an image.');
-        return;
-      }
-    }
-
     setLoading(true);
 
     const payload = {
@@ -373,11 +233,7 @@ export default function ProductManager({
       location: form.location || null,
       rackNumber: form.rackNumber || null,
       changeNote: form.changeNote || null,
-      images: form.images.map((image, index) => ({
-        imageUrl: image.imageUrl.trim(),
-        altText: image.altText || null,
-        sortOrder: Number(image.sortOrder || index)
-      })),
+      imageUrl: form.imageUrl.trim() || null,
       isActive: form.isActive,
       ...(editingId ? {} : { stockQty: Number(form.stockQty) })
     };
@@ -400,7 +256,6 @@ export default function ProductManager({
       ...data.product,
       cost: String(data.product.cost),
       price: String(data.product.price),
-      images: data.product.images ?? [],
       priceHistory: data.product.priceHistory ?? [],
       costHistory: data.product.costHistory ?? []
     };
@@ -583,61 +438,49 @@ export default function ProductManager({
             </div>
           </div>
 
-          {/* 4. Images (collapsed) */}
-          <CollapsibleSection
-            label="4 — Images"
-            title="Product media"
-            badge={form.images.length ? `${form.images.length} image(s)` : undefined}
-            expanded={imagesExpanded}
-            onToggle={() => setImagesExpanded((v) => !v)}
-          >
-            <div className="mb-4 flex gap-2">
-              <input
-                ref={uploadInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={(event) => void addUploadedImages(event.target.files)}
-              />
-              <Button type="button" variant="secondary" onClick={() => uploadInputRef.current?.click()} disabled={uploadingImages || form.images.length >= 6}>
-                {uploadingImages ? 'Uploading…' : 'Upload image'}
-              </Button>
-              <Button type="button" variant="secondary" onClick={() => setForm((current) => ({ ...current, images: [...current.images, emptyImage(current.images.length)] }))}>
-                Add URL
-              </Button>
-            </div>
-
+          {/* 4. Image */}
+          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">4 — Image</div>
             <div className="space-y-3">
-              {form.images.length ? form.images.map((image, index) => (
-                <div key={`image-${index}`} className="rounded-[22px] border border-stone-200 bg-stone-50/80 p-4">
-                  <div className="grid gap-3 md:grid-cols-[120px_1fr]">
-                    <div className="overflow-hidden rounded-[18px] border border-stone-200 bg-white">
-                      {image.imageUrl ? (
-                        <img src={image.imageUrl} alt={image.altText || form.name || 'Product image'} className="h-28 w-full object-cover" />
-                      ) : (
-                        <div className="flex h-28 items-center justify-center text-xs text-stone-400">No image</div>
-                      )}
-                    </div>
-                    <div className="space-y-3">
-                      <Input placeholder="Image URL or uploaded file path" value={image.imageUrl} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, imageUrl: event.target.value } : entry) }))} />
-                      <div className="grid gap-3 md:grid-cols-[1fr_120px_auto]">
-                        <Input placeholder="Alt text" value={image.altText} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, altText: event.target.value } : entry) }))} />
-                        <Input type="number" placeholder="Sort" value={image.sortOrder} onChange={(event) => setForm((current) => ({ ...current, images: current.images.map((entry, entryIndex) => entryIndex === index ? { ...entry, sortOrder: event.target.value } : entry) }))} />
-                        <Button type="button" variant="ghost" onClick={() => setForm((current) => ({ ...current, images: current.images.filter((_, entryIndex) => entryIndex !== index) }))}>
-                          Remove
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
+              {form.imageUrl ? (
+                <div className="flex items-center gap-4">
+                  <img src={form.imageUrl} alt={form.name || 'Product'} className="h-16 w-16 rounded-xl object-cover border border-stone-200" />
+                  <Button type="button" variant="ghost" onClick={() => setForm((c) => ({ ...c, imageUrl: '' }))}>Remove</Button>
                 </div>
-              )) : (
-                <div className="rounded-[22px] border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-500">
-                  No images yet. Upload an image or use a hosted image URL.
-                </div>
-              )}
+              ) : null}
+              <div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  id="product-image-upload"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploading(true);
+                    setError('');
+                    try {
+                      const url = await uploadProductImage(file);
+                      setForm((c) => ({ ...c, imageUrl: url }));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Unable to upload image.');
+                    } finally {
+                      setUploading(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={uploading}
+                  onClick={() => document.getElementById('product-image-upload')?.click()}
+                >
+                  {uploading ? 'Uploading...' : form.imageUrl ? 'Replace image' : 'Upload image'}
+                </Button>
+              </div>
             </div>
-          </CollapsibleSection>
+          </div>
 
           {/* Barcode labels */}
           <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
@@ -792,8 +635,8 @@ export default function ProductManager({
                       <td className="px-4 py-4">
                         <div className="flex gap-3">
                           <div className="h-14 w-14 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50 shrink-0">
-                            {product.images[0] ? (
-                              <img src={product.images[0].imageUrl} alt={product.images[0].altText ?? product.name} className="h-full w-full object-cover" />
+                            {product.imageUrl ? (
+                              <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
                             ) : null}
                           </div>
                           <div>

@@ -33,11 +33,6 @@ const imageUrlSchema = z
     'Use an uploaded image or a valid image URL.'
   );
 
-const productImageSchema = z.object({
-  imageUrl: imageUrlSchema,
-  altText: z.string().trim().max(120).optional().nullable(),
-  sortOrder: z.coerce.number().int().min(0).max(999).default(0)
-});
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email').transform((value) => value.toLowerCase()),
@@ -117,7 +112,7 @@ export const productSchema = z.object({
   location: z.string().trim().max(80).optional().nullable(),
   rackNumber: z.string().trim().max(40).optional().nullable(),
   changeNote: z.string().trim().max(300).optional().nullable(),
-  images: z.array(productImageSchema).max(6).default([]),
+  imageUrl: imageUrlSchema.optional().nullable(),
   isActive: z.coerce.boolean().default(true)
 });
 

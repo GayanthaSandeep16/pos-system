@@ -18,9 +18,6 @@ export default async function ProductsPage() {
       where: { shopId },
       include: {
         category: true,
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
-        },
         priceHistory: {
           include: {
             changedByUser: {
@@ -68,10 +65,6 @@ export default async function ProductsPage() {
           ...product,
           cost: canViewPurchaseCosts ? product.cost.toString() : '0',
           price: product.price.toString(),
-          images: product.images.map((image) => ({
-            ...image,
-            createdAt: image.createdAt.toISOString()
-          })),
           priceHistory: product.priceHistory.map((entry) => ({
             ...entry,
             previousPrice: entry.previousPrice.toString(),

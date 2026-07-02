@@ -368,16 +368,14 @@ async function main() {
   }
 
   // --- Product images ---
-  await prisma.productImage.createMany({
-    data: [
-      { productId: products[0].id, imageUrl: createSeedImageDataUrl('Drill', '#b45309'), altText: 'Rotary Drill', sortOrder: 0 },
-      { productId: products[4].id, imageUrl: createSeedImageDataUrl('Hammer', '#78350f'), altText: 'Claw Hammer', sortOrder: 0 },
-      { productId: products[8].id, imageUrl: createSeedImageDataUrl('PVC Pipe', '#0369a1'), altText: 'PVC Pipe', sortOrder: 0 },
-      { productId: products[18].id, imageUrl: createSeedImageDataUrl('Paint', '#4d7c0f'), altText: 'Latex Paint', sortOrder: 0 },
-      { productId: products[21].id, imageUrl: createSeedImageDataUrl('Cement', '#57534e'), altText: 'Portland Cement', sortOrder: 0 },
-      { productId: products[24].id, imageUrl: createSeedImageDataUrl('Helmet', '#dc2626'), altText: 'Safety Helmet', sortOrder: 0 }
-    ]
-  });
+  await Promise.all([
+    prisma.product.update({ where: { id: products[0].id }, data: { imageUrl: createSeedImageDataUrl('Drill', '#b45309') } }),
+    prisma.product.update({ where: { id: products[4].id }, data: { imageUrl: createSeedImageDataUrl('Hammer', '#78350f') } }),
+    prisma.product.update({ where: { id: products[8].id }, data: { imageUrl: createSeedImageDataUrl('PVC Pipe', '#0369a1') } }),
+    prisma.product.update({ where: { id: products[18].id }, data: { imageUrl: createSeedImageDataUrl('Paint', '#4d7c0f') } }),
+    prisma.product.update({ where: { id: products[21].id }, data: { imageUrl: createSeedImageDataUrl('Cement', '#57534e') } }),
+    prisma.product.update({ where: { id: products[24].id }, data: { imageUrl: createSeedImageDataUrl('Helmet', '#dc2626') } }),
+  ]);
 
   // --- Price history ---
   await prisma.productPriceHistory.createMany({

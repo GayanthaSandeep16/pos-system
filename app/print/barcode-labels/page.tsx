@@ -32,12 +32,6 @@ export default async function BarcodeLabelsPage({
     where: {
       id: query.productId,
       shopId
-    },
-    include: {
-      images: {
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-        take: 1
-      }
     }
   });
 

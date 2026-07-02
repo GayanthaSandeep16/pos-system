@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -336,21 +335,6 @@ export default function SettingsForm({ initialValues }: Props) {
               value={form.receiptFooter ?? ''}
               onChange={(event) => setForm((current) => ({ ...current, receiptFooter: event.target.value }))}
             />
-          </div>
-          <div className="md:col-span-2 rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-sm text-stone-600">
-            <div className="font-semibold text-stone-900">Printer test and drawer integration point</div>
-            <div className="mt-2">
-              Open a live thermal test page to verify 58mm or 80mm spacing, compact printer-safe output, receipt barcode clarity, and the live cash drawer trigger before deploying to a register.
-            </div>
-            <div className="mt-4">
-              <Link
-                href="/print/receipt/test?autoprint=1"
-                target="_blank"
-                className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
-              >
-                Open print test page
-              </Link>
-            </div>
           </div>
         </div>
       </Section>

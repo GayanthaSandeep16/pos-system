@@ -55,10 +55,6 @@ export default async function CheckoutPage() {
             name: true
           }
         },
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-          take: 1
-        }
       }
     }),
     prisma.category.findMany({
@@ -150,7 +146,7 @@ export default async function CheckoutPage() {
           price: product.price.toString(),
           stockQty: Number(product.stockQty),
           categoryId: product.categoryId,
-          imageUrl: product.images[0]?.imageUrl ?? null,
+          imageUrl: product.imageUrl,
           category: product.category
             ? {
                 id: product.category.id,

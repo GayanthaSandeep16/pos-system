@@ -5,8 +5,6 @@ import { apiErrorResponse } from '@/lib/api';
 import { logActivity } from '@/lib/activity';
 import { normalizeText } from '@/lib/inventory';
 import { prisma } from '@/lib/prisma';
-import { extractLocalProductUploadPaths, deleteLocalProductUploads } from '@/lib/product-images';
-
 function serializeProduct(product: {
   cost: { toString(): string };
   price: { toString(): string };
@@ -24,7 +22,6 @@ function serializeProduct(product: {
     effectiveDate: Date;
     createdAt: Date;
   }>;
-  images: Array<{ createdAt: Date }>;
 }) {
   return {
     ...product,
@@ -45,10 +42,6 @@ function serializeProduct(product: {
       newCost: entry.newCost.toString(),
       effectiveDate: entry.effectiveDate.toISOString(),
       createdAt: entry.createdAt.toISOString()
-    })),
-    images: product.images.map((image) => ({
-      ...image,
-      createdAt: image.createdAt.toISOString()
     }))
   };
 }
@@ -78,9 +71,6 @@ export async function PATCH(
             id: true,
             name: true
           }
-        },
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
         }
       }
     });
@@ -100,18 +90,10 @@ export async function PATCH(
       parsed.data.barcode === undefined ? existing.barcode : normalizeText(parsed.data.barcode);
     const nextChangeNote =
       parsed.data.changeNote === undefined ? null : normalizeText(parsed.data.changeNote);
-    const nextImages =
-      parsed.data.images === undefined
-        ? existing.images.map((image) => ({
-            imageUrl: image.imageUrl,
-            altText: image.altText,
-            sortOrder: image.sortOrder
-          }))
-        : parsed.data.images.map((image) => ({
-            imageUrl: image.imageUrl.trim(),
-            altText: normalizeText(image.altText),
-            sortOrder: image.sortOrder
-          }));
+    const nextImageUrl =
+      parsed.data.imageUrl === undefined
+        ? existing.imageUrl
+        : parsed.data.imageUrl?.trim() || null;
 
     if (parsed.data.stockQty !== undefined && parsed.data.stockQty !== Number(existing.stockQty)) {
       return NextResponse.json(
@@ -175,10 +157,6 @@ export async function PATCH(
       parsed.data.price !== undefined && Number(existing.price) !== parsed.data.price;
     const costChanged =
       parsed.data.cost !== undefined && Number(existing.cost) !== parsed.data.cost;
-
-    const previousLocalImagePaths = extractLocalProductUploadPaths(existing.images.map((image) => image.imageUrl));
-    const nextLocalImagePaths = extractLocalProductUploadPaths(nextImages.map((image) => image.imageUrl));
-    const localImagePathsToDelete = previousLocalImagePaths.filter((imagePath) => !nextLocalImagePaths.includes(imagePath));
 
     const updatedProduct = await prisma.$transaction(async (tx) => {
       if (priceChanged) {
@@ -253,14 +231,7 @@ export async function PATCH(
           reorderPoint: parsed.data.reorderPoint ?? existing.reorderPoint,
           location: parsed.data.location === undefined ? existing.location : normalizeText(parsed.data.location),
           rackNumber: parsed.data.rackNumber === undefined ? existing.rackNumber : normalizeText(parsed.data.rackNumber),
-          images: {
-            deleteMany: {},
-            create: nextImages.map((image) => ({
-              imageUrl: image.imageUrl,
-              altText: image.altText,
-              sortOrder: image.sortOrder
-            }))
-          },
+          imageUrl: nextImageUrl,
           isActive: parsed.data.isActive ?? existing.isActive
         },
         include: {
@@ -269,9 +240,6 @@ export async function PATCH(
               id: true,
               name: true
             }
-          },
-          images: {
-            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
           },
           priceHistory: {
             include: {
@@ -313,7 +281,7 @@ export async function PATCH(
         metadata: {
           previousName: existing.name,
           isActive: product.isActive,
-          imageCount: product.images.length,
+          hasImage: Boolean(product.imageUrl),
           priceChanged,
           costChanged
         }
@@ -321,14 +289,6 @@ export async function PATCH(
 
       return product;
     });
-
-    if (localImagePathsToDelete.length) {
-      try {
-        await deleteLocalProductUploads(localImagePathsToDelete);
-      } catch (cleanupError) {
-        console.error('Failed to remove replaced product images:', cleanupError);
-      }
-    }
 
     return NextResponse.json({ product: serializeProduct(updatedProduct) });
   } catch (error) {

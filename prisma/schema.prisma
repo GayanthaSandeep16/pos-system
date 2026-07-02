@@ -16,18 +16,9 @@ enum ShopRole {
 }
 
 enum ShopType {
-  RETAIL
-  COFFEE
-  FOOD
-  BUILDING_MATERIALS
-  SERVICES
-  GENERAL_RETAIL
-  GROCERY_CONVENIENCE
-  PHARMACY
-  FOOD_BEVERAGE
-  COSMETICS_BEAUTY
-  MEDICAL_SUPPLIES
   HARDWARE
+  BUILDING_MATERIALS
+  GENERAL_RETAIL
 }
 
 enum InventoryMovementType {
@@ -88,7 +79,6 @@ enum TaxMode {
 enum PrinterConnectionType {
   USB
   NETWORK
-  BLUETOOTH
   MANUAL
 }
 
@@ -224,7 +214,7 @@ model Shop {
   name                  String
   legalBusinessName     String?
   slug                  String                 @unique
-  posType               ShopType               @default(RETAIL)
+  posType               ShopType               @default(HARDWARE)
   phone                 String?
   email                 String?
   address               String?
@@ -344,12 +334,12 @@ model Product {
   reorderPoint          Decimal                @default(5) @db.Decimal(12, 4)
   location              String?
   rackNumber            String?
+  imageUrl              String?
   isActive              Boolean                @default(true)
   category              Category?              @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   shop                  Shop                   @relation(fields: [shopId], references: [id], onDelete: Cascade)
   priceHistory          ProductPriceHistory[]
   costHistory           ProductCostHistory[]
-  images                ProductImage[]
   saleItems             SaleItem[]
   adjustmentItems       SaleAdjustmentItem[]
   stockCountItems       StockCountItem[]
@@ -701,18 +691,6 @@ model ProductCostHistory {
 
   @@index([productId, createdAt])
   @@index([changedByUserId, createdAt])
-}
-
-model ProductImage {
-  id        String   @id @default(cuid())
-  productId String
-  imageUrl  String
-  altText   String?
-  sortOrder Int      @default(0)
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-
-  @@index([productId, sortOrder])
 }
 
 model Supplier {
