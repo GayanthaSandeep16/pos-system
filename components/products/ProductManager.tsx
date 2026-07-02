@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import BarcodeLabelPreview, { type BarcodeLabelSize } from '@/components/products/BarcodeLabelPreview';
+import Pagination from '@/components/ui/Pagination';
 import { money, shortDate } from '@/lib/format';
 import { getStockLevel, stockLevelLabel } from '@/lib/inventory';
 import { getMarginSummary } from '@/lib/product-merchandising';
@@ -52,12 +53,18 @@ type Product = {
   category?: { id: string; name: string } | null;
 };
 
+const PRODUCTS_PAGE_SIZE = 25;
+
 const selectClassName =
   'h-11 w-full rounded-2xl border border-stone-200 bg-white/88 px-4 text-sm text-stone-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] outline-none transition hover:border-stone-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10';
 
 function FieldLabel({ children }: { children: ReactNode }) {
   return <label className="mb-2 block text-sm font-semibold text-stone-700">{children}</label>;
 }
+
+const errorInputClassName = 'border-red-300 focus:border-red-500 focus:ring-red-500/10';
+
+type ProductFieldErrors = Partial<Record<'name' | 'sku' | 'barcode' | 'description' | 'location' | 'rackNumber' | 'changeNote', string>>;
 
 
 async function uploadProductImage(file: File) {
@@ -96,6 +103,7 @@ export default function ProductManager({
   const [products, setProducts] = useState(initialProducts);
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [labelSize, setLabelSize] = useState<BarcodeLabelSize>('medium');
 
@@ -116,10 +124,16 @@ export default function ProductManager({
     isActive: true
   });
 
+  const [fieldErrors, setFieldErrors] = useState<ProductFieldErrors>({});
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  function updateTextField(field: keyof ProductFieldErrors, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
 
   const filtered = useMemo(() => {
     const term = query.toLowerCase().trim();
@@ -144,6 +158,13 @@ export default function ProductManager({
     });
   }, [products, query, categoryFilter]);
 
+  const productsPageCount = Math.max(1, Math.ceil(filtered.length / PRODUCTS_PAGE_SIZE));
+  const productsPage = Math.min(page, productsPageCount);
+  const pagedProducts = useMemo(
+    () => filtered.slice((productsPage - 1) * PRODUCTS_PAGE_SIZE, productsPage * PRODUCTS_PAGE_SIZE),
+    [filtered, productsPage]
+  );
+
   const activeCount = products.filter((product) => product.isActive).length;
   const archivedCount = products.length - activeCount;
   const lowStockCount = products.filter(
@@ -153,6 +174,7 @@ export default function ProductManager({
 
   function resetForm() {
     setEditingId(null);
+    setFieldErrors({});
     setForm({
       categoryId: '',
       sku: '',
@@ -175,6 +197,7 @@ export default function ProductManager({
     setEditingId(product.id);
     setError('');
     setSuccess('');
+    setFieldErrors({});
     setForm({
       categoryId: product.categoryId ?? '',
       sku: product.sku ?? '',
@@ -194,15 +217,52 @@ export default function ProductManager({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function validateProductForm(): ProductFieldErrors {
+    const errors: ProductFieldErrors = {};
+    const name = form.name.trim();
+
+    if (!name) {
+      errors.name = 'Product name is required.';
+    } else if (name.length < 2) {
+      errors.name = 'Product name must be at least 2 characters.';
+    } else if (name.length > 120) {
+      errors.name = 'Product name must be 120 characters or fewer.';
+    }
+
+    if (form.sku.trim().length > 50) {
+      errors.sku = 'SKU must be 50 characters or fewer.';
+    }
+    if (form.barcode.trim().length > 60) {
+      errors.barcode = 'Barcode must be 60 characters or fewer.';
+    }
+    if (form.description.trim().length > 500) {
+      errors.description = 'Description must be 500 characters or fewer.';
+    }
+    if (form.location.trim().length > 80) {
+      errors.location = 'Location must be 80 characters or fewer.';
+    }
+    if (form.rackNumber.trim().length > 40) {
+      errors.rackNumber = 'Rack / shelf must be 40 characters or fewer.';
+    }
+    if (form.changeNote.trim().length > 300) {
+      errors.changeNote = 'Change note must be 300 characters or fewer.';
+    }
+
+    return errors;
+  }
+
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setSuccess('');
 
-    if (!form.name.trim()) {
-      setError('Product name is required.');
+    const errors = validateProductForm();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the highlighted fields.');
       return;
     }
+    setFieldErrors({});
 
     if (Number(form.cost) < 0 || Number(form.price) < 0) {
       setError('Cost and selling price must not be negative.');
@@ -338,19 +398,37 @@ export default function ProductManager({
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <div className="md:col-span-2 xl:col-span-1">
                 <FieldLabel>Product name</FieldLabel>
-                <Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required />
+                <Input
+                  value={form.name}
+                  onChange={(event) => updateTextField('name', event.target.value)}
+                  maxLength={120}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  className={fieldErrors.name ? errorInputClassName : ''}
+                  required
+                />
+                {fieldErrors.name ? <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p> : null}
               </div>
               <div>
                 <FieldLabel>SKU</FieldLabel>
                 <Input
                   value={form.sku}
-                  onChange={(event) => setForm((current) => ({ ...current, sku: event.target.value }))}
-                  className="font-mono"
+                  onChange={(event) => updateTextField('sku', event.target.value)}
+                  maxLength={50}
+                  aria-invalid={Boolean(fieldErrors.sku)}
+                  className={`font-mono ${fieldErrors.sku ? errorInputClassName : ''}`}
                 />
+                {fieldErrors.sku ? <p className="mt-1 text-xs text-red-600">{fieldErrors.sku}</p> : null}
               </div>
               <div>
                 <FieldLabel>Barcode</FieldLabel>
-                <Input value={form.barcode} onChange={(event) => setForm((current) => ({ ...current, barcode: event.target.value }))} />
+                <Input
+                  value={form.barcode}
+                  onChange={(event) => updateTextField('barcode', event.target.value)}
+                  maxLength={60}
+                  aria-invalid={Boolean(fieldErrors.barcode)}
+                  className={fieldErrors.barcode ? errorInputClassName : ''}
+                />
+                {fieldErrors.barcode ? <p className="mt-1 text-xs text-red-600">{fieldErrors.barcode}</p> : null}
               </div>
               <div>
                 <FieldLabel>Category</FieldLabel>
@@ -365,7 +443,14 @@ export default function ProductManager({
               </div>
               <div className="md:col-span-2 xl:col-span-2">
                 <FieldLabel>Description</FieldLabel>
-                <Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+                <Input
+                  value={form.description}
+                  onChange={(event) => updateTextField('description', event.target.value)}
+                  maxLength={500}
+                  aria-invalid={Boolean(fieldErrors.description)}
+                  className={fieldErrors.description ? errorInputClassName : ''}
+                />
+                {fieldErrors.description ? <p className="mt-1 text-xs text-red-600">{fieldErrors.description}</p> : null}
               </div>
             </div>
           </div>
@@ -397,17 +482,25 @@ export default function ProductManager({
                 <FieldLabel>Aisle / location</FieldLabel>
                 <Input
                   value={form.location}
-                  onChange={(event) => setForm((current) => ({ ...current, location: event.target.value }))}
+                  onChange={(event) => updateTextField('location', event.target.value)}
                   placeholder="e.g. Aisle 3"
+                  maxLength={80}
+                  aria-invalid={Boolean(fieldErrors.location)}
+                  className={fieldErrors.location ? errorInputClassName : ''}
                 />
+                {fieldErrors.location ? <p className="mt-1 text-xs text-red-600">{fieldErrors.location}</p> : null}
               </div>
               <div>
                 <FieldLabel>Rack / shelf</FieldLabel>
                 <Input
                   value={form.rackNumber}
-                  onChange={(event) => setForm((current) => ({ ...current, rackNumber: event.target.value }))}
+                  onChange={(event) => updateTextField('rackNumber', event.target.value)}
                   placeholder="e.g. Rack B / Shelf 2"
+                  maxLength={40}
+                  aria-invalid={Boolean(fieldErrors.rackNumber)}
+                  className={fieldErrors.rackNumber ? errorInputClassName : ''}
                 />
+                {fieldErrors.rackNumber ? <p className="mt-1 text-xs text-red-600">{fieldErrors.rackNumber}</p> : null}
               </div>
             </div>
           </div>
@@ -428,7 +521,15 @@ export default function ProductManager({
               </div>
               <div>
                 <FieldLabel>Change note</FieldLabel>
-                <Input value={form.changeNote} onChange={(event) => setForm((current) => ({ ...current, changeNote: event.target.value }))} placeholder="Optional reason for price / cost update" />
+                <Input
+                  value={form.changeNote}
+                  onChange={(event) => updateTextField('changeNote', event.target.value)}
+                  placeholder="Optional reason for price / cost update"
+                  maxLength={300}
+                  aria-invalid={Boolean(fieldErrors.changeNote)}
+                  className={fieldErrors.changeNote ? errorInputClassName : ''}
+                />
+                {fieldErrors.changeNote ? <p className="mt-1 text-xs text-red-600">{fieldErrors.changeNote}</p> : null}
               </div>
             </div>
             <div className="mt-4">
@@ -437,51 +538,6 @@ export default function ProductManager({
               </div>
             </div>
           </div>
-
-          {/* 4. Image */}
-          <div className="rounded-[26px] border border-stone-200 bg-stone-50/80 p-4 sm:p-5">
-            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">4 — Image</div>
-            <div className="space-y-3">
-              {form.imageUrl ? (
-                <div className="flex items-center gap-4">
-                  <img src={form.imageUrl} alt={form.name || 'Product'} className="h-16 w-16 rounded-xl object-cover border border-stone-200" />
-                  <Button type="button" variant="ghost" onClick={() => setForm((c) => ({ ...c, imageUrl: '' }))}>Remove</Button>
-                </div>
-              ) : null}
-              <div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  id="product-image-upload"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploading(true);
-                    setError('');
-                    try {
-                      const url = await uploadProductImage(file);
-                      setForm((c) => ({ ...c, imageUrl: url }));
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'Unable to upload image.');
-                    } finally {
-                      setUploading(false);
-                      e.target.value = '';
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={uploading}
-                  onClick={() => document.getElementById('product-image-upload')?.click()}
-                >
-                  {uploading ? 'Uploading...' : form.imageUrl ? 'Replace image' : 'Upload image'}
-                </Button>
-              </div>
-            </div>
-          </div>
-
           {/* Barcode labels */}
           <div className="rounded-[26px] border border-stone-200 bg-white/70 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
@@ -599,8 +655,23 @@ export default function ProductManager({
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row">
-            <Input placeholder="Search products, SKU, location…" value={query} onChange={(event) => setQuery(event.target.value)} className="md:w-72" />
-            <select className={`${selectClassName} md:w-56`} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <Input
+              placeholder="Search products, SKU, location…"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+              className="md:w-72"
+            />
+            <select
+              className={`${selectClassName} md:w-56`}
+              value={categoryFilter}
+              onChange={(event) => {
+                setCategoryFilter(event.target.value);
+                setPage(1);
+              }}
+            >
               <option value="">All categories</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -626,7 +697,7 @@ export default function ProductManager({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((product) => {
+                {pagedProducts.map((product) => {
                   const level = getStockLevel(product.stockQty, product.reorderPoint, lowStockThreshold);
                   const margin = getMarginSummary(Number(product.price), Number(product.cost));
 
@@ -710,6 +781,14 @@ export default function ProductManager({
             </div>
           ) : null}
         </div>
+
+        <Pagination
+          page={productsPage}
+          pageCount={productsPageCount}
+          totalCount={filtered.length}
+          pageSize={PRODUCTS_PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </Card>
     </div>
   );

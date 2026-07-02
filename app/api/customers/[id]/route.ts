@@ -32,6 +32,27 @@ function parseDateInput(value?: string | null, message = 'Enter a valid payment 
   return parsed;
 }
 
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { shopId } = await requireRole('MANAGER');
+    const { id } = await params;
+    const customer = await getCustomerDetailOrThrow(prisma, id, shopId);
+
+    return NextResponse.json({
+      customer: serializeCustomer(customer)
+    });
+  } catch (error) {
+    if (error instanceof CustomerOperationError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+
+    return apiErrorResponse(error, 'Unable to load customer.');
+  }
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

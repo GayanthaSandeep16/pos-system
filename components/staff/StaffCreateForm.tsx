@@ -19,6 +19,10 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <label className="mb-2 block text-sm font-semibold text-stone-700">{children}</label>;
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type StaffFieldErrors = Partial<Record<'name' | 'email' | 'password', string>>;
+
 export default function StaffCreateForm({
   shops,
   defaultShopId
@@ -36,10 +40,54 @@ export default function StaffCreateForm({
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<StaffFieldErrors>({});
+
+  function updateField(field: keyof StaffFieldErrors, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function validate(): StaffFieldErrors {
+    const errors: StaffFieldErrors = {};
+    const name = form.name.trim();
+    const email = form.email.trim();
+
+    if (!name) {
+      errors.name = 'Full name is required.';
+    } else if (name.length < 2) {
+      errors.name = 'Full name must be at least 2 characters.';
+    } else if (name.length > 80) {
+      errors.name = 'Full name must be 80 characters or fewer.';
+    }
+
+    if (!email) {
+      errors.email = 'Email is required.';
+    } else if (!EMAIL_PATTERN.test(email)) {
+      errors.email = 'Enter a valid email address.';
+    }
+
+    if (!form.password) {
+      errors.password = 'Password is required.';
+    } else if (form.password.length < 8) {
+      errors.password = 'Password must be at least 8 characters.';
+    } else if (form.password.length > 72) {
+      errors.password = 'Password must be 72 characters or fewer.';
+    }
+
+    return errors;
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the highlighted fields.');
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
 
     const response = await fetch('/api/staff', {
@@ -84,10 +132,14 @@ export default function StaffCreateForm({
               <FieldLabel>Full name</FieldLabel>
               <Input
                 value={form.name}
-                onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+                onChange={(event) => updateField('name', event.target.value)}
                 placeholder="e.g. Jamie Santos"
+                maxLength={80}
+                aria-invalid={Boolean(fieldErrors.name)}
+                className={fieldErrors.name ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
                 required
               />
+              {fieldErrors.name ? <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p> : null}
             </div>
 
             <div>
@@ -95,10 +147,13 @@ export default function StaffCreateForm({
               <Input
                 type="email"
                 value={form.email}
-                onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                onChange={(event) => updateField('email', event.target.value)}
                 placeholder="staff@shop.local"
+                aria-invalid={Boolean(fieldErrors.email)}
+                className={fieldErrors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
                 required
               />
+              {fieldErrors.email ? <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p> : null}
             </div>
 
             <div>
@@ -106,10 +161,14 @@ export default function StaffCreateForm({
               <Input
                 type="password"
                 value={form.password}
-                onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+                onChange={(event) => updateField('password', event.target.value)}
                 placeholder="At least 8 characters"
+                maxLength={72}
+                aria-invalid={Boolean(fieldErrors.password)}
+                className={fieldErrors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
                 required
               />
+              {fieldErrors.password ? <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p> : null}
             </div>
 
             <div>

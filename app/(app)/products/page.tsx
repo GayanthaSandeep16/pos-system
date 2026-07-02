@@ -45,7 +45,8 @@ export default async function ProductsPage() {
           take: 5
         }
       },
-      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }]
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
+      take: 5000
     }),
     prisma.category.findMany({
       where: { shopId },

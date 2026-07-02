@@ -64,6 +64,8 @@ export function serializePurchase<
     updatedAt: Date;
     receivedAt: Date | null;
     items: Array<{
+      qty: DecimalLike | number;
+      receivedBaseQty: DecimalLike | number;
       unitCost: DecimalLike;
       lineTotal: DecimalLike;
     }>;
@@ -77,6 +79,8 @@ export function serializePurchase<
     receivedAt: serializeDate(purchase.receivedAt),
     items: purchase.items.map((item) => ({
       ...item,
+      qty: Number(item.qty),
+      receivedBaseQty: Number(item.receivedBaseQty),
       unitCost: serializeDecimal(item.unitCost),
       lineTotal: serializeDecimal(item.lineTotal)
     }))

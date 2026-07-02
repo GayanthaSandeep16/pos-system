@@ -12,9 +12,50 @@ type SignupFormState = {
   confirmPassword: string;
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type SignupFieldErrors = Partial<Record<keyof SignupFormState, string>>;
+
+function validateSignupForm(form: SignupFormState): SignupFieldErrors {
+  const errors: SignupFieldErrors = {};
+  const name = form.name.trim();
+  const email = form.email.trim();
+
+  if (!name) {
+    errors.name = 'Name is required.';
+  } else if (name.length < 2) {
+    errors.name = 'Name must be at least 2 characters.';
+  } else if (name.length > 80) {
+    errors.name = 'Name must be 80 characters or fewer.';
+  }
+
+  if (!email) {
+    errors.email = 'Email is required.';
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = 'Enter a valid email address.';
+  }
+
+  if (!form.password) {
+    errors.password = 'Password is required.';
+  } else if (form.password.length < 8) {
+    errors.password = 'Password must be at least 8 characters.';
+  } else if (form.password.length > 72) {
+    errors.password = 'Password must be 72 characters or fewer.';
+  }
+
+  if (!form.confirmPassword) {
+    errors.confirmPassword = 'Confirm your password.';
+  } else if (form.password !== form.confirmPassword) {
+    errors.confirmPassword = 'Passwords do not match.';
+  }
+
+  return errors;
+}
+
 export default function SignupPage() {
   const router = useRouter();
   const [form, setForm] = useState<SignupFormState>({ name: '', email: '', password: '', confirmPassword: '' });
+  const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [pendingEmail, setPendingEmail] = useState('');
@@ -28,6 +69,14 @@ export default function SignupPage() {
     setError('');
     setSuccess('');
     setResendMessage('');
+
+    const errors = validateSignupForm(form);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the highlighted fields.');
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
 
     const response = await fetch('/api/auth/register', {
@@ -89,10 +138,56 @@ export default function SignupPage() {
         <div className="rounded-3xl border border-stone-200 bg-white p-8 shadow-lg md:p-10">
           <h2 className="text-3xl font-black text-stone-900">Create account</h2>
           <form onSubmit={onSubmit} className="mt-8 space-y-5">
-            <div><label className="mb-2 block text-sm font-semibold text-stone-800">Name</label><Input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} required /></div>
-            <div><label className="mb-2 block text-sm font-semibold text-stone-800">Email</label><Input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} required /></div>
-            <div><label className="mb-2 block text-sm font-semibold text-stone-800">Password</label><Input type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} required /></div>
-            <div><label className="mb-2 block text-sm font-semibold text-stone-800">Confirm password</label><Input type="password" value={form.confirmPassword} onChange={(e) => setForm((p) => ({ ...p, confirmPassword: e.target.value }))} required /></div>
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-stone-800">Name</label>
+              <Input
+                value={form.name}
+                onChange={(e) => { setForm((p) => ({ ...p, name: e.target.value })); setFieldErrors((current) => ({ ...current, name: undefined })); }}
+                maxLength={80}
+                aria-invalid={Boolean(fieldErrors.name)}
+                className={fieldErrors.name ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
+                required
+              />
+              {fieldErrors.name ? <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p> : null}
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-stone-800">Email</label>
+              <Input
+                type="email"
+                value={form.email}
+                onChange={(e) => { setForm((p) => ({ ...p, email: e.target.value })); setFieldErrors((current) => ({ ...current, email: undefined })); }}
+                aria-invalid={Boolean(fieldErrors.email)}
+                className={fieldErrors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
+                required
+              />
+              {fieldErrors.email ? <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p> : null}
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-stone-800">Password</label>
+              <Input
+                type="password"
+                value={form.password}
+                onChange={(e) => { setForm((p) => ({ ...p, password: e.target.value })); setFieldErrors((current) => ({ ...current, password: undefined })); }}
+                maxLength={72}
+                aria-invalid={Boolean(fieldErrors.password)}
+                className={fieldErrors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
+                required
+              />
+              {fieldErrors.password ? <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p> : null}
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-stone-800">Confirm password</label>
+              <Input
+                type="password"
+                value={form.confirmPassword}
+                onChange={(e) => { setForm((p) => ({ ...p, confirmPassword: e.target.value })); setFieldErrors((current) => ({ ...current, confirmPassword: undefined })); }}
+                maxLength={72}
+                aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                className={fieldErrors.confirmPassword ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
+                required
+              />
+              {fieldErrors.confirmPassword ? <p className="mt-1 text-xs text-red-600">{fieldErrors.confirmPassword}</p> : null}
+            </div>
             {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
             {success ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</div> : null}
             {pendingEmail ? (

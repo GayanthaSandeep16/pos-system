@@ -66,6 +66,82 @@ export type CustomerDetail = Prisma.CustomerGetPayload<{
   include: typeof customerDetailInclude;
 }>;
 
+export const customerListSelect = {
+  id: true,
+  type: true,
+  firstName: true,
+  lastName: true,
+  businessName: true,
+  contactPerson: true,
+  taxId: true,
+  phone: true,
+  email: true,
+  address: true,
+  notes: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true
+} satisfies Prisma.CustomerSelect;
+
+export type CustomerListRecord = Prisma.CustomerGetPayload<{
+  select: typeof customerListSelect;
+}>;
+
+export type CustomerAggregateStats = {
+  totalSpend: number;
+  purchaseCount: number;
+  lastPurchaseAt: Date | null;
+  receivableBalance: number;
+};
+
+export async function getCustomerAggregateStats(db: DbClient, shopId: string) {
+  const [salesAgg, ledgerAgg] = await Promise.all([
+    db.sale.groupBy({
+      by: ['customerId'],
+      where: { shopId, status: 'COMPLETED', customerId: { not: null } },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+      _max: { createdAt: true }
+    }),
+    db.customerCreditLedger.groupBy({
+      by: ['customerId'],
+      where: { shopId },
+      _sum: { balance: true }
+    })
+  ]);
+
+  const stats = new Map<string, CustomerAggregateStats>();
+
+  for (const entry of salesAgg) {
+    if (!entry.customerId) {
+      continue;
+    }
+    stats.set(entry.customerId, {
+      totalSpend: Number(entry._sum.totalAmount ?? 0),
+      purchaseCount: entry._count._all,
+      lastPurchaseAt: entry._max.createdAt,
+      receivableBalance: 0
+    });
+  }
+
+  for (const entry of ledgerAgg) {
+    const existing = stats.get(entry.customerId);
+    const receivableBalance = Number(entry._sum.balance ?? 0);
+    if (existing) {
+      existing.receivableBalance = receivableBalance;
+    } else {
+      stats.set(entry.customerId, {
+        totalSpend: 0,
+        purchaseCount: 0,
+        lastPurchaseAt: null,
+        receivableBalance
+      });
+    }
+  }
+
+  return stats;
+}
+
 export async function getCustomerDetailOrThrow(db: DbClient, customerId: string, shopId: string) {
   const customer = await db.customer.findFirst({
     where: { id: customerId, shopId },
