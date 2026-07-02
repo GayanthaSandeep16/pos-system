@@ -1,6 +1,8 @@
 import { NotificationType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
+const ensuredToday = new Map<string, string>();
+
 function startOfToday() {
   const value = new Date();
   value.setHours(0, 0, 0, 0);
@@ -49,6 +51,12 @@ async function createNotificationOncePerDay({
 }
 
 export async function ensureOperationalNotifications(shopId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (ensuredToday.get(shopId) === today) {
+    return;
+  }
+  ensuredToday.set(shopId, today);
+
   const settings = await prisma.shopSetting.findUnique({
     where: { shopId },
     select: {
