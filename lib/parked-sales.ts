@@ -32,6 +32,8 @@ export type SerializedParkedSale = {
   notes: string | null;
   subtotal: string;
   taxAmount: string;
+  discountType: ParkedSale['discountType'];
+  discountValue: string;
   discountAmount: string;
   totalAmount: string;
   status: ParkedSale['status'];
@@ -107,6 +109,8 @@ export function serializeParkedSale(record: ParkedSaleRecord): SerializedParkedS
     notes: record.notes ?? null,
     subtotal: record.subtotal.toString(),
     taxAmount: record.taxAmount.toString(),
+    discountType: record.discountType,
+    discountValue: record.discountValue.toString(),
     discountAmount: record.discountAmount.toString(),
     totalAmount: record.totalAmount.toString(),
     status: record.status,

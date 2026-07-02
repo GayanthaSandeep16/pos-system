@@ -47,14 +47,34 @@ describe('parked sales utils', () => {
         { qty: 1, unitPrice: 50.25 }
       ],
       taxRate: 12,
-      discountAmount: 20
+      discountValue: 20
     });
 
     expect(totals).toEqual({
       subtotal: 250.25,
       taxAmount: 30.03,
+      discountType: 'AMOUNT',
+      discountValue: 20,
       discountAmount: 20,
       totalAmount: 260.28
+    });
+  });
+
+  it('calculates percentage discount totals from the subtotal', () => {
+    const totals = calculateParkedSaleTotals({
+      items: [{ qty: 2, unitPrice: 100 }],
+      taxRate: 10,
+      discountType: 'PERCENT',
+      discountValue: 15
+    });
+
+    expect(totals).toEqual({
+      subtotal: 200,
+      taxAmount: 20,
+      discountType: 'PERCENT',
+      discountValue: 15,
+      discountAmount: 30,
+      totalAmount: 190
     });
   });
 
@@ -62,12 +82,14 @@ describe('parked sales utils', () => {
     const totals = calculateParkedSaleTotals({
       items: [{ qty: 3, unitPrice: 99.99 }],
       taxRate: 0,
-      discountAmount: 0
+      discountValue: 0
     });
 
     expect(totals).toEqual({
       subtotal: 299.97,
       taxAmount: 0,
+      discountType: 'AMOUNT',
+      discountValue: 0,
       discountAmount: 0,
       totalAmount: 299.97
     });

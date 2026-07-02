@@ -97,6 +97,8 @@ export default async function PrintReceiptPage({
           creditDueDate: sale.customerCreditLedger?.dueDate.toISOString() ?? null,
           subtotal: sale.subtotal.toString(),
           taxAmount: sale.taxAmount.toString(),
+          discountType: sale.discountType,
+          discountValue: sale.discountValue.toString(),
           discountAmount: sale.discountAmount.toString(),
           totalAmount: sale.totalAmount.toString(),
           totalPaid: totalPaid.toFixed(2),

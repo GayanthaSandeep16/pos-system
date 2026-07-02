@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DISCOUNT_TYPES, MAX_DISCOUNT_PERCENT } from '@/lib/discounts';
 import { PAYMENT_METHODS } from '@/lib/payments';
 import { PERMISSION_KEYS } from '@/lib/permissions';
 import { PURCHASE_STATUS_OPTIONS } from '@/lib/purchases';
@@ -235,6 +236,8 @@ export const saleSchema = z.object({
   customerPhone: z.string().trim().max(40).optional().nullable(),
   isCreditSale: z.coerce.boolean().default(false),
   creditDueDate: z.string().trim().optional().nullable().or(z.literal('')),
+  discountType: z.enum(DISCOUNT_TYPES).default('AMOUNT'),
+  discountValue: z.coerce.number().min(0).max(999999.99).optional().nullable(),
   discountAmount: z.coerce.number().min(0).default(0),
   notes: z.string().trim().max(300).optional().nullable(),
   payments: z.array(salePaymentSchema).default([]),
@@ -244,6 +247,14 @@ export const saleSchema = z.object({
     qty: z.coerce.number().positive()
   })).min(1)
 }).superRefine((input, ctx) => {
+  if (input.discountType === 'PERCENT' && (input.discountValue ?? 0) > MAX_DISCOUNT_PERCENT) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['discountValue'],
+      message: 'Percentage discount cannot exceed 100%.'
+    });
+  }
+
   if (input.isCreditSale) {
     if (!input.customerId?.trim()) {
       ctx.addIssue({
@@ -309,12 +320,22 @@ export const parkedSaleCreateSchema = z.object({
   customerId: z.string().trim().optional().nullable(),
   customerName: z.string().trim().max(120).optional().nullable(),
   customerPhone: z.string().trim().max(40).optional().nullable(),
+  discountType: z.enum(DISCOUNT_TYPES).default('AMOUNT'),
+  discountValue: z.coerce.number().min(0).max(999999.99).optional().nullable(),
   discountAmount: z.coerce.number().min(0).default(0),
   notes: z.string().trim().max(300).optional().nullable(),
   items: z.array(z.object({
     productId: z.string().trim().min(1),
     qty: z.coerce.number().positive()
   })).min(1, 'Add at least one item before holding the cart.')
+}).superRefine((input, ctx) => {
+  if (input.discountType === 'PERCENT' && (input.discountValue ?? 0) > MAX_DISCOUNT_PERCENT) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['discountValue'],
+      message: 'Percentage discount cannot exceed 100%.'
+    });
+  }
 });
 
 export const receivablePaymentSchema = z.object({

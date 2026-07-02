@@ -1,3 +1,4 @@
+import type { DiscountType } from '@/lib/discounts';
 import type { PaymentMethod } from '@/lib/payments';
 
 export type OfflineQueuedSaleStatus = 'PENDING' | 'SYNCING' | 'CONFLICT' | 'ERROR';
@@ -35,6 +36,8 @@ export type OfflineReceiptSale = {
   creditDueDate: string | null;
   subtotal: string;
   taxAmount: string;
+  discountType?: DiscountType;
+  discountValue?: string;
   discountAmount: string;
   totalAmount: string;
   totalPaid: string;
@@ -69,6 +72,8 @@ export type OfflineQueuedSalePayload = {
   customerPhone: string | null;
   isCreditSale: boolean;
   creditDueDate: string | null;
+  discountType?: DiscountType;
+  discountValue?: number;
   discountAmount: number;
   notes: string | null;
   payments: Array<{
@@ -101,7 +106,10 @@ export type OfflineCheckoutDraft = {
     optionId: string;
     qty: number;
   }>;
-  discountAmount: string;
+  discountType?: DiscountType;
+  discountValue?: string;
+  /** Legacy drafts (before percentage discounts) stored the entered value here. */
+  discountAmount?: string;
   customerSearch: string;
   selectedCustomerId: string | null;
   customerName: string;

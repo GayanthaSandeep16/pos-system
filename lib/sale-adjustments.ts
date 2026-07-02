@@ -616,6 +616,8 @@ async function createExchangeSale(
       customerPhone: sale.customerPhone,
       subtotal,
       taxAmount,
+      discountType: 'AMOUNT',
+      discountValue: discountAmount,
       discountAmount,
       totalAmount,
       changeDue: paymentValidation.summary.changeDue,

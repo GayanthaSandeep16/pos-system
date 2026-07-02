@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import ThermalReceipt from '@/components/receipts/ThermalReceipt';
+import { ReceiptPrintFrame } from '@/components/checkout/ReceiptPrintFrame';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import { getCustomerDisplayName } from '@/lib/customers';
+import { getDiscountLabel, isDiscountType, MAX_DISCOUNT_PERCENT, resolveDiscountAmount, type DiscountType } from '@/lib/discounts';
 import { dateTime, money } from '@/lib/format';
 import { roundCurrency } from '@/lib/inventory';
 import {
@@ -84,6 +86,8 @@ type ParkedSale = {
   notes: string | null;
   subtotal: string;
   taxAmount: string;
+  discountType: DiscountType;
+  discountValue: string;
   discountAmount: string;
   totalAmount: string;
   status: 'HELD' | 'RESUMED' | 'CANCELLED' | 'EXPIRED';
@@ -180,6 +184,15 @@ function getQueueItemOptionId(item: Pick<OfflineQueuedSaleItem, 'productId'>) {
   return item.productId;
 }
 
+function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">{children}</span>
+      {action}
+    </div>
+  );
+}
+
 function hasMeaningfulDraft(input: OfflineCheckoutDraft) {
   return (
     input.cart.length > 0 ||
@@ -188,7 +201,7 @@ function hasMeaningfulDraft(input: OfflineCheckoutDraft) {
     input.customerPhone.trim().length > 0 ||
     input.customerSearch.trim().length > 0 ||
     input.selectedCustomerId !== null ||
-    Number(input.discountAmount || 0) > 0 ||
+    Number(input.discountValue || 0) > 0 ||
     input.isCreditSale ||
     input.payments.some((payment) => payment.amount.trim().length > 0 || payment.referenceNumber.trim().length > 0)
   );
@@ -214,7 +227,8 @@ function buildInitialCheckoutPersistenceState({
     selectedCategory: '',
     query: '',
     cart: [] as CartItem[],
-    discountAmount: '0',
+    discountType: 'AMOUNT' as DiscountType,
+    discountValue: '0',
     customerSearch: '',
     selectedCustomerId: null as string | null,
     customerName: '',
@@ -260,7 +274,8 @@ function buildInitialCheckoutPersistenceState({
   restored.selectedCategory = draft.selectedCategory;
   restored.query = draft.query;
   restored.cart = restoredCart;
-  restored.discountAmount = draft.discountAmount;
+  restored.discountType = isDiscountType(draft.discountType) ? draft.discountType : 'AMOUNT';
+  restored.discountValue = draft.discountValue ?? draft.discountAmount ?? '0';
   restored.customerSearch = draft.customerSearch;
   restored.selectedCustomerId = draft.selectedCustomerId;
   restored.customerName = draft.customerName;
@@ -369,7 +384,8 @@ export default function CheckoutClient({
   const [query, setQuery] = useState(initialLocalState.query);
   const [scanQuery, setScanQuery] = useState('');
   const [cart, setCart] = useState<CartItem[]>(initialLocalState.cart);
-  const [discountAmount, setDiscountAmount] = useState(initialLocalState.discountAmount);
+  const [discountType, setDiscountType] = useState<DiscountType>(initialLocalState.discountType);
+  const [discountValue, setDiscountValue] = useState(initialLocalState.discountValue);
   const [customerSearch, setCustomerSearch] = useState(initialLocalState.customerSearch);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(initialLocalState.selectedCustomerId);
   const [customerName, setCustomerName] = useState(initialLocalState.customerName);
@@ -387,6 +403,13 @@ export default function CheckoutClient({
     receiptNumber: string;
     localReceiptNumber: string;
   } | null>(null);
+  const [completedSale, setCompletedSale] = useState<{
+    id: string;
+    receiptNumber: string;
+    totalAmount: string;
+    changeDue: string;
+  } | null>(null);
+  const [printNonce, setPrintNonce] = useState(0);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine
   );
@@ -448,8 +471,14 @@ export default function CheckoutClient({
   const productMap = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const itemCount = cart.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
-  const manualDiscount = Number(discountAmount || 0);
+  const manualDiscountValue = Number(discountValue || 0);
+  const manualDiscount = resolveDiscountAmount({
+    discountType,
+    discountValue: manualDiscountValue,
+    subtotal
+  });
   const discount = manualDiscount;
+  const discountPercentTooHigh = discountType === 'PERCENT' && manualDiscountValue > MAX_DISCOUNT_PERCENT;
   const taxPreview = calculateTaxBreakdown({
     subtotal,
     discountAmount: discount,
@@ -512,6 +541,7 @@ export default function CheckoutClient({
     cart.length > 0 &&
     !loading &&
     discount >= 0 &&
+    !discountPercentTooHigh &&
     discount <= subtotal + taxAmount &&
     !paymentError &&
     !offlineCheckoutBlocked;
@@ -558,7 +588,8 @@ export default function CheckoutClient({
     setCustomerSearch('');
     setCustomerName('');
     setCustomerPhone('');
-    setDiscountAmount('0');
+    setDiscountType('AMOUNT');
+    setDiscountValue('0');
     setIsCreditSale(false);
     setCreditDueDate(toDateInputValue());
     setNotes('');
@@ -570,7 +601,8 @@ export default function CheckoutClient({
 
   function resetCheckoutState() {
     setCart([]);
-    setDiscountAmount('0');
+    setDiscountType('AMOUNT');
+    setDiscountValue('0');
     setCustomerSearch('');
     setSelectedCustomerId(null);
     setCustomerName('');
@@ -755,6 +787,8 @@ export default function CheckoutClient({
       customerPhone: customerPhone || null,
       isCreditSale,
       creditDueDate: isCreditSale ? creditDueDate : null,
+      discountType,
+      discountValue: manualDiscountValue,
       discountAmount: manualDiscount,
       notes: notes || null,
       payments: isCreditSale
@@ -803,6 +837,8 @@ export default function CheckoutClient({
       creditDueDate: isCreditSale ? creditDueDate : null,
       subtotal: subtotal.toFixed(2),
       taxAmount: taxAmount.toFixed(2),
+      discountType,
+      discountValue: manualDiscountValue.toFixed(2),
       discountAmount: discount.toFixed(2),
       totalAmount: total.toFixed(2),
       totalPaid: (isCreditSale ? 0 : paymentSummary.totalPaid).toFixed(2),
@@ -985,7 +1021,8 @@ export default function CheckoutClient({
         optionId: item.id,
         qty: item.qty
       })),
-      discountAmount,
+      discountType,
+      discountValue,
       customerSearch,
       selectedCustomerId,
       customerName,
@@ -1013,7 +1050,8 @@ export default function CheckoutClient({
     customerName,
     customerPhone,
     customerSearch,
-    discountAmount,
+    discountType,
+    discountValue,
     draftStorageKey,
     isCreditSale,
     notes,
@@ -1113,7 +1151,8 @@ export default function CheckoutClient({
           customerId: selectedCustomerId,
           customerName,
           customerPhone,
-          discountAmount: Number(discountAmount || 0),
+          discountType,
+          discountValue: manualDiscountValue,
           notes,
           items: cart.map((item) => ({
             productId: item.productId,
@@ -1179,7 +1218,8 @@ export default function CheckoutClient({
       setIsCreditSale(false);
       setCreditDueDate(toDateInputValue());
       setNotes(parkedSale.notes ?? '');
-      setDiscountAmount(parkedSale.discountAmount);
+      setDiscountType(isDiscountType(parkedSale.discountType) ? parkedSale.discountType : 'AMOUNT');
+      setDiscountValue(parkedSale.discountValue ?? parkedSale.discountAmount);
       setScanQuery('');
       setScanFeedback(null);
       resetPayments();
@@ -1266,7 +1306,8 @@ export default function CheckoutClient({
     setIsCreditSale(queuedSale.payload.isCreditSale);
     setCreditDueDate(queuedSale.payload.creditDueDate ?? toDateInputValue());
     setNotes(queuedSale.payload.notes ?? '');
-    setDiscountAmount(String(queuedSale.payload.discountAmount));
+    setDiscountType(isDiscountType(queuedSale.payload.discountType) ? queuedSale.payload.discountType : 'AMOUNT');
+    setDiscountValue(String(queuedSale.payload.discountValue ?? queuedSale.payload.discountAmount));
     setPayments(
       queuedSale.payload.isCreditSale
         ? buildInitialPaymentLines(defaultPaymentMethods, canAcceptCash)
@@ -1300,8 +1341,10 @@ export default function CheckoutClient({
   async function completeSale() {
     setError('');
     setParkedFeedback('');
+    setCompletedSale(null);
     if (!cart.length) return setError('Please add at least one item to the cart.');
     if (discount < 0) return setError('Discount amount cannot be negative.');
+    if (discountPercentTooHigh) return setError('Percentage discount cannot exceed 100%.');
     if (discount > subtotal + taxAmount) return setError('Discount cannot exceed the sale total.');
     if (paymentError) return setError(paymentError);
     if (offlineCheckoutBlocked) {
@@ -1344,7 +1387,13 @@ export default function CheckoutClient({
         return;
       }
       resetCheckoutState();
-      router.push(`/print/receipt/${data.sale.id}?autoprint=1`);
+      setCompletedSale({
+        id: data.sale.id,
+        receiptNumber: data.sale.receiptNumber,
+        totalAmount: data.sale.totalAmount,
+        changeDue: data.sale.changeDue
+      });
+      setPrintNonce(0);
       router.refresh();
     } catch {
       setLoading(false);
@@ -1426,6 +1475,45 @@ export default function CheckoutClient({
           </span>
         )}
       </div>
+
+      {completedSale ? (
+        <Card>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-700">Sale completed</div>
+              <h2 className="mt-1 text-xl font-black text-stone-950">Receipt {completedSale.receiptNumber}</h2>
+              <p className="mt-1 text-sm text-stone-500">The receipt was sent to the printer. Use reprint if the print dialog was dismissed.</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex gap-2">
+                <div className="rounded-lg border border-stone-100 bg-stone-50 px-3 py-2">
+                  <div className="text-[11px] text-stone-400">Total</div>
+                  <div className="text-base font-black text-stone-900">{money(Number(completedSale.totalAmount), currencySymbol)}</div>
+                </div>
+                <div className="rounded-lg border border-stone-100 bg-stone-50 px-3 py-2">
+                  <div className="text-[11px] text-stone-400">Change due</div>
+                  <div className={`text-base font-black ${Number(completedSale.changeDue) > 0 ? 'text-emerald-600' : 'text-stone-400'}`}>
+                    {money(Number(completedSale.changeDue), currencySymbol)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setPrintNonce((nonce) => nonce + 1)}>
+                  Reprint receipt
+                </Button>
+                <Link
+                  href={`/print/receipt/${completedSale.id}`}
+                  target="_blank"
+                  className="inline-flex h-11 items-center justify-center rounded-2xl border border-transparent px-4 text-sm font-semibold text-stone-600 transition duration-200 hover:border-stone-200 hover:bg-white/80 hover:text-stone-900"
+                >
+                  View receipt
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+      {completedSale ? <ReceiptPrintFrame saleId={completedSale.id} printNonce={printNonce} /> : null}
 
       {activeReceiptSale ? (
         <Card>
@@ -1605,6 +1693,8 @@ export default function CheckoutClient({
 
           <div className="p-4 space-y-4">
             {/* Cart items — compact rows */}
+            <div className="space-y-2">
+            <SectionLabel>Cart{cart.length > 0 ? ` · ${cart.length} line${cart.length !== 1 ? 's' : ''}` : ''}</SectionLabel>
             {cart.length ? (
               <div className="divide-y divide-stone-100 rounded-xl border border-stone-100">
                 {cart.map((item) => (
@@ -1639,71 +1729,130 @@ export default function CheckoutClient({
                 Cart empty · Scan a barcode or tap a product
               </div>
             )}
+            </div>
 
             {/* Customer section — collapsible */}
-            <div className="rounded-xl border border-stone-200">
-              <div className="flex items-center justify-between px-3 py-2.5">
-                <div className="min-w-0 flex-1 text-sm">
-                  {selectedCustomer ? (
-                    <span className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</span>
-                  ) : (
-                    <span className="text-stone-400">No customer</span>
-                  )}
-                  {manualDiscount > 0 && <span className="ml-2 text-xs text-amber-600">−{money(manualDiscount, currencySymbol)} discount</span>}
+            <div className="space-y-2">
+              <SectionLabel>Customer</SectionLabel>
+              <div className="rounded-xl border border-stone-200">
+                <div className="flex items-center justify-between px-3 py-2.5">
+                  <div className="min-w-0 flex-1 text-sm">
+                    {selectedCustomer ? (
+                      <>
+                        <span className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</span>
+                        {isCreditSale && <span className="ml-2 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">CREDIT</span>}
+                      </>
+                    ) : (
+                      <span className="text-stone-500">Walk-in customer</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCustomerSectionOpen(!customerSectionOpen)}
+                    className="shrink-0 rounded-lg border border-stone-200 px-3 py-1 text-xs font-semibold text-stone-600 hover:border-stone-300 transition"
+                  >
+                    {customerSectionOpen ? 'Collapse' : selectedCustomer ? 'Edit' : 'Attach customer'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCustomerSectionOpen(!customerSectionOpen)}
-                  className="shrink-0 rounded-lg border border-stone-200 px-3 py-1 text-xs font-semibold text-stone-600 hover:border-stone-300 transition"
-                >
-                  {customerSectionOpen ? 'Collapse' : selectedCustomer ? 'Edit' : 'Add customer'}
-                </button>
-              </div>
 
-              {customerSectionOpen && (
-                <div className="border-t border-stone-100 px-3 pb-3 pt-3 space-y-2">
-                  {!canAcceptCash && !isCreditSale && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">Open a register session first to accept cash payments.</div>
-                  )}
-                  <Input placeholder="Search customer by name, phone, or email" value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} />
-                  {filteredCustomers.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {filteredCustomers.map((customer) => (
-                        <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${selectedCustomerId === customer.id ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'}`}>
-                          {getCustomerDisplayName(customer)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {selectedCustomer && (
-                    <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
-                      <div>
-                        <div className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</div>
-                        <div className="text-stone-500">{selectedCustomer.phone || 'No phone'}</div>
+                {customerSectionOpen && (
+                  <div className="border-t border-stone-100 px-3 pb-3 pt-3 space-y-2">
+                    <Input placeholder="Search customer by name, phone, or email" value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} />
+                    {filteredCustomers.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {filteredCustomers.map((customer) => (
+                          <button key={customer.id} type="button" onClick={() => selectCustomer(customer)} className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${selectedCustomerId === customer.id ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'}`}>
+                            {getCustomerDisplayName(customer)}
+                          </button>
+                        ))}
                       </div>
-                      <button type="button" onClick={() => { setSelectedCustomerId(null); setCustomerSearch(''); setCustomerName(''); setCustomerPhone(''); setIsCreditSale(false); }} className="text-stone-400 hover:text-stone-600 transition">Clear</button>
+                    )}
+                    {selectedCustomer && (
+                      <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                        <div>
+                          <div className="font-semibold text-stone-900">{getCustomerDisplayName(selectedCustomer)}</div>
+                          <div className="text-stone-500">{selectedCustomer.phone || 'No phone'}</div>
+                        </div>
+                        <button type="button" onClick={() => { setSelectedCustomerId(null); setCustomerSearch(''); setCustomerName(''); setCustomerPhone(''); setIsCreditSale(false); }} className="text-stone-400 hover:text-stone-600 transition">Clear</button>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input placeholder="Customer name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+                      <Input placeholder="Phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} />
                     </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="Customer name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
-                    <Input placeholder="Phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} />
-                    <Input type="number" step="0.01" placeholder="Discount amount" value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} />
                     <Input placeholder="Sale notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    <div className="grid gap-2 grid-cols-2">
+                      <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
+                        <input type="checkbox" checked={isCreditSale} onChange={(e) => setIsCreditSale(e.target.checked)} />
+                        Credit sale
+                      </label>
+                      <Input type="date" value={creditDueDate} onChange={(e) => setCreditDueDate(e.target.value)} disabled={!isCreditSale} />
+                    </div>
                   </div>
-                  <div className="grid gap-2 grid-cols-2">
-                    <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
-                      <input type="checkbox" checked={isCreditSale} onChange={(e) => setIsCreditSale(e.target.checked)} />
-                      Credit sale
-                    </label>
-                    <Input type="date" value={creditDueDate} onChange={(e) => setCreditDueDate(e.target.value)} disabled={!isCreditSale} />
-                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Discount — applies with or without a customer */}
+            <div className="space-y-2">
+              <SectionLabel
+                action={
+                  manualDiscount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => { setDiscountType('AMOUNT'); setDiscountValue('0'); }}
+                      className="text-[11px] font-semibold text-stone-400 hover:text-stone-600 transition"
+                    >
+                      Remove
+                    </button>
+                  ) : undefined
+                }
+              >
+                Discount
+              </SectionLabel>
+              <div className="flex items-center gap-1.5">
+                <div className="flex h-9 shrink-0 overflow-hidden rounded-lg border border-stone-200">
+                  {(['AMOUNT', 'PERCENT'] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setDiscountType(type)}
+                      className={`px-3 text-xs font-semibold transition ${
+                        discountType === type
+                          ? 'bg-stone-900 text-white'
+                          : 'bg-white text-stone-500 hover:bg-stone-50'
+                      }`}
+                    >
+                      {type === 'PERCENT' ? '%' : currencySymbol}
+                    </button>
+                  ))}
                 </div>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max={discountType === 'PERCENT' ? MAX_DISCOUNT_PERCENT : undefined}
+                  placeholder={discountType === 'PERCENT' ? 'Discount %' : 'Discount amount'}
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  className="min-w-0 flex-1"
+                />
+                <div className={`w-24 shrink-0 text-right text-sm font-bold ${manualDiscount > 0 ? 'text-amber-600' : 'text-stone-300'}`}>
+                  {manualDiscount > 0 ? `−${money(manualDiscount, currencySymbol)}` : money(0, currencySymbol)}
+                </div>
+              </div>
+              {discountPercentTooHigh && (
+                <div className="text-[11px] text-red-600">Percentage discount cannot exceed 100%.</div>
               )}
             </div>
 
             {/* Payment */}
             {!isCreditSale ? (
               <div className="space-y-2">
+                <SectionLabel>Payment</SectionLabel>
+                {!canAcceptCash && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">Open a register session first to accept cash payments.</div>
+                )}
                 {/* Quick method buttons */}
                 <div className="grid grid-cols-4 gap-1.5">
                   {(['Cash', 'Card', 'E-Wallet', 'Bank Transfer'] as PaymentMethod[]).map((method) => (
@@ -1771,16 +1920,19 @@ export default function CheckoutClient({
                 <button type="button" onClick={addPaymentLine} className="text-xs text-stone-500 hover:text-stone-700 transition">+ Split payment</button>
               </div>
             ) : (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
-                This sale will be posted to customer receivables.
+              <div className="space-y-2">
+                <SectionLabel>Payment</SectionLabel>
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
+                  This sale will be posted to customer receivables.
+                </div>
               </div>
             )}
 
             {/* Totals */}
-            <div className="space-y-1">
+            <div className="space-y-1 border-t border-stone-100 pt-3">
               <div className="flex justify-between text-sm text-stone-500"><span>Subtotal</span><span>{money(subtotal, currencySymbol)}</span></div>
+              {manualDiscount > 0 && <div className="flex justify-between text-sm text-amber-600"><span>{getDiscountLabel({ discountType, discountValue: manualDiscountValue })}</span><span>−{money(manualDiscount, currencySymbol)}</span></div>}
               <div className="flex justify-between text-sm text-stone-500"><span>Tax ({taxRate}%)</span><span>{money(taxAmount, currencySymbol)}</span></div>
-              {manualDiscount > 0 && <div className="flex justify-between text-sm text-amber-600"><span>Discount</span><span>−{money(manualDiscount, currencySymbol)}</span></div>}
               <div className="flex items-center justify-between rounded-xl bg-stone-900 px-4 py-3">
                 <span className="text-sm font-semibold text-stone-400">Total</span>
                 <span className="text-2xl font-black text-white">{money(total, currencySymbol)}</span>

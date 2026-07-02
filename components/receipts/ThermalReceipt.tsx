@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { openCashDrawer } from '@/lib/cash-drawer';
+import { getDiscountLabel, type DiscountType } from '@/lib/discounts';
 import { dateTime, money, shortDate } from '@/lib/format';
 
 type ReceiptWidth = '58mm' | '80mm';
@@ -37,6 +38,8 @@ type ReceiptSale = {
   creditDueDate: string | null;
   subtotal: string;
   taxAmount: string;
+  discountType?: DiscountType;
+  discountValue?: string;
   discountAmount: string;
   totalAmount: string;
   totalPaid: string;
@@ -400,7 +403,7 @@ export default function ThermalReceipt({
             <span>{money(sale.taxAmount, currencySymbol)}</span>
           </div>
           <div className="flex justify-between">
-            <span>Discount</span>
+            <span>{getDiscountLabel({ discountType: sale.discountType ?? 'AMOUNT', discountValue: Number(sale.discountValue ?? 0) })}</span>
             <span>-{money(sale.discountAmount, currencySymbol)}</span>
           </div>
           <div className="flex justify-between pt-2 text-sm font-black text-stone-900">

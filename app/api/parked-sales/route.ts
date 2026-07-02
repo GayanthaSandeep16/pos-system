@@ -147,7 +147,8 @@ export async function POST(request: Request) {
     const totals = calculateParkedSaleTotals({
       items: heldItems,
       taxRate: Number(settings?.taxRate ?? 0),
-      discountAmount: Number(parsed.data.discountAmount ?? 0)
+      discountType: parsed.data.discountType,
+      discountValue: Number(parsed.data.discountValue ?? parsed.data.discountAmount ?? 0)
     });
 
     const parkedSale = await prisma.$transaction(async (tx) => {
@@ -164,6 +165,8 @@ export async function POST(request: Request) {
           notes: normalizeText(parsed.data.notes),
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
+          discountType: totals.discountType,
+          discountValue: totals.discountValue,
           discountAmount: totals.discountAmount,
           totalAmount: totals.totalAmount,
           expiresAt: getParkedSaleExpiresAt(parsed.data.type),

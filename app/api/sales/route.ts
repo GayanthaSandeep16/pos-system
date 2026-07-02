@@ -4,6 +4,7 @@ import { saleSchema } from '@/lib/auth/validation';
 import { requireRole } from '@/lib/authz';
 import { apiErrorResponse } from '@/lib/api';
 import { logActivity } from '@/lib/activity';
+import { resolveDiscountAmount } from '@/lib/discounts';
 import { getCustomerDisplayName } from '@/lib/customers';
 import { getNextDocumentNumber } from '@/lib/document-sequence';
 import { collapseSaleItems, normalizeText, roundCurrency } from '@/lib/inventory';
@@ -43,6 +44,7 @@ function serializeSale<T extends {
   createdAt: Date;
   subtotal: { toString(): string };
   taxAmount: { toString(): string };
+  discountValue: { toString(): string };
   discountAmount: { toString(): string };
   totalAmount: { toString(): string };
   changeDue: { toString(): string };
@@ -51,6 +53,7 @@ function serializeSale<T extends {
     ...sale,
     subtotal: sale.subtotal.toString(),
     taxAmount: sale.taxAmount.toString(),
+    discountValue: sale.discountValue.toString(),
     discountAmount: sale.discountAmount.toString(),
     totalAmount: sale.totalAmount.toString(),
     changeDue: sale.changeDue.toString(),
@@ -295,8 +298,16 @@ export async function POST(request: Request) {
     const subtotal = roundCurrency(
       saleLines.reduce((sum, line) => sum + line.lineTotal, 0)
     );
-    const manualDiscountAmount = roundCurrency(Number(parsed.data.discountAmount ?? 0));
-    const discountAmount = manualDiscountAmount;
+    const discountType = parsed.data.discountType;
+    // Older offline queue payloads only carry discountAmount — treat it as a fixed amount.
+    const discountValue = roundCurrency(
+      Number(parsed.data.discountValue ?? parsed.data.discountAmount ?? 0)
+    );
+    const discountAmount = resolveDiscountAmount({
+      discountType,
+      discountValue,
+      subtotal
+    });
     const taxBreakdown = calculateTaxBreakdown({
       subtotal,
       discountAmount,
@@ -363,6 +374,8 @@ export async function POST(request: Request) {
           customerPhone: normalizeText(parsed.data.customerPhone) ?? normalizeText(customer?.phone),
           subtotal,
           taxAmount,
+          discountType,
+          discountValue,
           discountAmount,
           totalAmount,
           changeDue: paymentValidation.summary.changeDue,

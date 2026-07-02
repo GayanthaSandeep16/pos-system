@@ -168,6 +168,11 @@ enum ParkedSaleType {
   QUOTE
 }
 
+enum DiscountType {
+  AMOUNT
+  PERCENT
+}
+
 model User {
   id                        String                   @id @default(cuid())
   email                     String                   @unique
@@ -369,6 +374,8 @@ model Sale {
   customerPhone           String?
   subtotal                Decimal              @db.Decimal(12, 2)
   taxAmount               Decimal              @db.Decimal(12, 2)
+  discountType            DiscountType         @default(AMOUNT)
+  discountValue           Decimal              @default(0) @db.Decimal(12, 2)
   discountAmount          Decimal              @db.Decimal(12, 2)
   totalAmount             Decimal              @db.Decimal(12, 2)
   changeDue               Decimal              @default(0) @db.Decimal(12, 2)
@@ -590,6 +597,8 @@ model ParkedSale {
   notes          String?
   subtotal       Decimal          @db.Decimal(12, 2)
   taxAmount      Decimal          @db.Decimal(12, 2)
+  discountType   DiscountType     @default(AMOUNT)
+  discountValue  Decimal          @default(0) @db.Decimal(12, 2)
   discountAmount Decimal          @db.Decimal(12, 2)
   totalAmount    Decimal          @db.Decimal(12, 2)
   status         ParkedSaleStatus @default(HELD)

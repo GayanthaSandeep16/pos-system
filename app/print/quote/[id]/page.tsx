@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getActiveShopContext } from '@/lib/auth/get-active-shop';
+import { getDiscountLabel } from '@/lib/discounts';
 import { money } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 
@@ -121,7 +122,7 @@ export default async function PrintQuotePage({
             </span>
           </div>
           <div className="flex items-center justify-between text-sm">
-            <span className="text-stone-500">Discount</span>
+            <span className="text-stone-500">{getDiscountLabel({ discountType: parkedSale.discountType, discountValue: Number(parkedSale.discountValue) })}</span>
             <span className="font-semibold text-stone-900">
               -{money(Number(parkedSale.discountAmount), currencySymbol)}
             </span>
