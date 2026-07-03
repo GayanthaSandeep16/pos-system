@@ -46,7 +46,6 @@ type Product = {
   reorderPoint: number;
   location: string | null;
   rackNumber: string | null;
-  imageUrl: string | null;
   isActive: boolean;
   priceHistory: PriceHistory[];
   costHistory: CostHistory[];
@@ -65,25 +64,6 @@ function FieldLabel({ children }: { children: ReactNode }) {
 const errorInputClassName = 'border-red-300 focus:border-red-500 focus:ring-red-500/10';
 
 type ProductFieldErrors = Partial<Record<'name' | 'sku' | 'barcode' | 'description' | 'location' | 'rackNumber' | 'changeNote', string>>;
-
-
-async function uploadProductImage(file: File) {
-  const formData = new FormData();
-  formData.append('file', file);
-
-  const response = await fetch('/api/uploads/products', {
-    method: 'POST',
-    body: formData
-  });
-
-  const payload = await response.json().catch(() => ({}));
-
-  if (!response.ok || typeof payload?.imageUrl !== 'string') {
-    throw new Error(payload?.error || 'Unable to upload image.');
-  }
-
-  return payload.imageUrl as string;
-}
 
 export default function ProductManager({
   initialProducts,
@@ -120,7 +100,6 @@ export default function ProductManager({
     location: '',
     rackNumber: '',
     changeNote: '',
-    imageUrl: '',
     isActive: true
   });
 
@@ -128,7 +107,6 @@ export default function ProductManager({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   function updateTextField(field: keyof ProductFieldErrors, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -188,7 +166,6 @@ export default function ProductManager({
       location: '',
       rackNumber: '',
       changeNote: '',
-      imageUrl: '',
       isActive: true
     });
   }
@@ -211,7 +188,6 @@ export default function ProductManager({
       location: product.location ?? '',
       rackNumber: product.rackNumber ?? '',
       changeNote: '',
-      imageUrl: product.imageUrl ?? '',
       isActive: product.isActive
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -293,7 +269,6 @@ export default function ProductManager({
       location: form.location || null,
       rackNumber: form.rackNumber || null,
       changeNote: form.changeNote || null,
-      imageUrl: form.imageUrl.trim() || null,
       isActive: form.isActive,
       ...(editingId ? {} : { stockQty: Number(form.stockQty) })
     };
@@ -370,7 +345,7 @@ export default function ProductManager({
               {editingId ? 'Edit product' : 'Add product'}
             </div>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-500">
-              Set product pricing, images, and barcode-ready merchandising details while keeping stock changes on their audited flows.
+              Set product pricing and barcode-ready merchandising details while keeping stock changes on their audited flows.
             </p>
           </div>
 
@@ -704,19 +679,12 @@ export default function ProductManager({
                   return (
                     <tr key={product.id} className="border-t border-stone-200 bg-white transition hover:bg-stone-50/70">
                       <td className="px-4 py-4">
-                        <div className="flex gap-3">
-                          <div className="h-14 w-14 overflow-hidden rounded-[18px] border border-stone-200 bg-stone-50 shrink-0">
-                            {product.imageUrl ? (
-                              <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
-                            ) : null}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-stone-900">{product.name}</div>
-                            <div className="mt-1 font-mono text-[11px] text-stone-400">{product.sku ?? 'No SKU'}</div>
-                            {product.barcode ? (
-                              <div className="mt-0.5 font-mono text-[11px] text-stone-400">{product.barcode}</div>
-                            ) : null}
-                          </div>
+                        <div>
+                          <div className="font-semibold text-stone-900">{product.name}</div>
+                          <div className="mt-1 font-mono text-[11px] text-stone-400">{product.sku ?? 'No SKU'}</div>
+                          {product.barcode ? (
+                            <div className="mt-0.5 font-mono text-[11px] text-stone-400">{product.barcode}</div>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-4">{product.category?.name ?? 'Uncategorized'}</td>

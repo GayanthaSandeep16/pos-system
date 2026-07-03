@@ -340,7 +340,6 @@ model Product {
   reorderPoint          Decimal                @default(5) @db.Decimal(12, 4)
   location              String?
   rackNumber            String?
-  imageUrl              String?
   isActive              Boolean                @default(true)
   category              Category?              @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   shop                  Shop                   @relation(fields: [shopId], references: [id], onDelete: Cascade)

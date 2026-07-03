@@ -24,16 +24,6 @@ const permissionSchema = z.enum(PERMISSION_KEYS);
 const optionalText = () => z.string().trim().optional().nullable();
 const shopTypeSchema = z.enum(SHOP_TYPE_OPTIONS.map((option) => option.value) as [string, ...string[]]);
 const paymentMethodSchema = z.enum(PAYMENT_METHODS);
-const imageUrlSchema = z
-  .string()
-  .trim()
-  .min(1, 'Image is required.')
-  .max(600000, 'Image payload is too large.')
-  .refine(
-    (value) => value.startsWith('data:image/') || /^https?:\/\//i.test(value),
-    'Use an uploaded image or a valid image URL.'
-  );
-
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email').transform((value) => value.toLowerCase()),
@@ -113,7 +103,6 @@ export const productSchema = z.object({
   location: z.string().trim().max(80).optional().nullable(),
   rackNumber: z.string().trim().max(40).optional().nullable(),
   changeNote: z.string().trim().max(300).optional().nullable(),
-  imageUrl: imageUrlSchema.optional().nullable(),
   isActive: z.coerce.boolean().default(true)
 });
 

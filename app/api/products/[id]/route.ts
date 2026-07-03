@@ -90,10 +90,6 @@ export async function PATCH(
       parsed.data.barcode === undefined ? existing.barcode : normalizeText(parsed.data.barcode);
     const nextChangeNote =
       parsed.data.changeNote === undefined ? null : normalizeText(parsed.data.changeNote);
-    const nextImageUrl =
-      parsed.data.imageUrl === undefined
-        ? existing.imageUrl
-        : parsed.data.imageUrl?.trim() || null;
 
     if (parsed.data.stockQty !== undefined && parsed.data.stockQty !== Number(existing.stockQty)) {
       return NextResponse.json(
@@ -231,7 +227,6 @@ export async function PATCH(
           reorderPoint: parsed.data.reorderPoint ?? existing.reorderPoint,
           location: parsed.data.location === undefined ? existing.location : normalizeText(parsed.data.location),
           rackNumber: parsed.data.rackNumber === undefined ? existing.rackNumber : normalizeText(parsed.data.rackNumber),
-          imageUrl: nextImageUrl,
           isActive: parsed.data.isActive ?? existing.isActive
         },
         include: {
@@ -281,7 +276,6 @@ export async function PATCH(
         metadata: {
           previousName: existing.name,
           isActive: product.isActive,
-          hasImage: Boolean(product.imageUrl),
           priceChanged,
           costChanged
         }

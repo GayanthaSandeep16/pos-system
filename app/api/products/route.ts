@@ -102,8 +102,7 @@ export async function POST(request: Request) {
       sku: normalizeText(parsed.data.sku),
       barcode: normalizeText(parsed.data.barcode),
       categoryId: normalizeText(parsed.data.categoryId),
-      changeNote: normalizeText(parsed.data.changeNote),
-      imageUrl: parsed.data.imageUrl?.trim() || null
+      changeNote: normalizeText(parsed.data.changeNote)
     };
 
     const [category, duplicateByName, duplicateBySku, duplicateByBarcode] = await Promise.all([
@@ -171,7 +170,6 @@ export async function POST(request: Request) {
           reorderPoint: payload.reorderPoint,
           location: normalizeText(payload.location),
           rackNumber: normalizeText(payload.rackNumber),
-          imageUrl: payload.imageUrl,
           isActive: payload.isActive
         },
         include: {
@@ -225,8 +223,7 @@ export async function POST(request: Request) {
         description: `Created product ${createdProduct.name}.`,
         metadata: {
           isActive: createdProduct.isActive,
-          stockQty: createdProduct.stockQty,
-          hasImage: Boolean(createdProduct.imageUrl)
+          stockQty: createdProduct.stockQty
         }
       });
 

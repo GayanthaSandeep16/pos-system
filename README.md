@@ -160,7 +160,6 @@ The Prisma schema already models a fairly complete retail operations domain, inc
 - categories
 - products
 - product variants
-- product images
 - product price and cost history
 - units of measure and product UOM conversions
 - product batches
@@ -281,13 +280,12 @@ All variables live in [.env.example](./.env.example) — copy it to `.env` and a
 | `APP_URL` | Public base URL used to build email links (verification, password reset) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | SMTP transport for outgoing mail |
 | `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` / `MAIL_REPLY_TO` / `MAIL_BRAND_NAME` | Sender identity and branding for outgoing mail |
-| `MAX_PRODUCT_IMAGE_UPLOAD_MB` | Product image upload size cap (default 5) |
 | `WORKER_CRON_SECRET` / `CRON_SECRET` | Bearer secret protecting `/api/cron/worker` (Vercel Cron sends `CRON_SECRET` automatically) |
 | `CREDIT_REMINDER_*` | Overdue credit reminder emails: `ENABLED`, `GRACE_DAYS`, `REPEAT_DAYS`, `MAX_PER_RUN` |
 
 ## Production Deployment
 
-The production target is **Vercel + managed PostgreSQL**. The full plan — database setup and initialization, environment variables, build command (`prisma migrate deploy`), Vercel Cron for background jobs, bootstrap of the first shop, post-deploy checklist, and known limitations (notably product image storage) — is documented in:
+The production target is **Vercel + managed PostgreSQL**. The full plan — database setup and initialization, environment variables, build command (`prisma migrate deploy`), Vercel Cron for background jobs, bootstrap of the first shop, post-deploy checklist, and known limitations — is documented in:
 
 - [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — step-by-step deployment plan
 - [docs/PRODUCTION_READINESS.md](./docs/PRODUCTION_READINESS.md) — security audit, fixes applied, and remaining pre-launch items

@@ -48,7 +48,6 @@ type Product = {
   price: string;
   stockQty: number;
   categoryId: string | null;
-  imageUrl: string | null;
   category?: { id: string; name: string } | null;
 };
 type CartItem = Product & { qty: number };

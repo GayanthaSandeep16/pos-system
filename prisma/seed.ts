@@ -18,11 +18,6 @@ import { INVENTORY_REASON_PRESETS } from '../lib/shop-config';
 
 const prisma = new PrismaClient();
 
-function createSeedImageDataUrl(label: string, accent: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><rect width="640" height="640" fill="#f5f5f4"/><rect x="48" y="48" width="544" height="544" rx="42" fill="${accent}"/><text x="320" y="290" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#ffffff">${label}</text><text x="320" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#fff7ed">ProBuild Hardware</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
 async function main() {
   const passwordHash = await bcrypt.hash('password123', 12);
 
@@ -366,16 +361,6 @@ async function main() {
     });
     products.push(product);
   }
-
-  // --- Product images ---
-  await Promise.all([
-    prisma.product.update({ where: { id: products[0].id }, data: { imageUrl: createSeedImageDataUrl('Drill', '#b45309') } }),
-    prisma.product.update({ where: { id: products[4].id }, data: { imageUrl: createSeedImageDataUrl('Hammer', '#78350f') } }),
-    prisma.product.update({ where: { id: products[8].id }, data: { imageUrl: createSeedImageDataUrl('PVC Pipe', '#0369a1') } }),
-    prisma.product.update({ where: { id: products[18].id }, data: { imageUrl: createSeedImageDataUrl('Paint', '#4d7c0f') } }),
-    prisma.product.update({ where: { id: products[21].id }, data: { imageUrl: createSeedImageDataUrl('Cement', '#57534e') } }),
-    prisma.product.update({ where: { id: products[24].id }, data: { imageUrl: createSeedImageDataUrl('Helmet', '#dc2626') } }),
-  ]);
 
   // --- Price history ---
   await prisma.productPriceHistory.createMany({
