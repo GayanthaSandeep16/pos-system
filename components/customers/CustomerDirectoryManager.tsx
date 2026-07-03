@@ -270,6 +270,8 @@ export default function CustomerDirectoryManager({
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
   const [postingPayment, setPostingPayment] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [reminderNotice, setReminderNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   function updateField(field: keyof CustomerFieldErrors, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -283,6 +285,16 @@ export default function CustomerDirectoryManager({
 
   const selectedDetail = selectedId ? detailCache[selectedId] ?? null : null;
   const detailLoading = Boolean(selectedId) && !selectedDetail && !detailError;
+
+  const hasOverdueReceivables = useMemo(
+    () =>
+      Boolean(
+        selectedDetail?.creditLedgers.some(
+          (ledger) => normalizeCustomerCreditStatus(ledger.status, ledger.dueDate, Number(ledger.balance)) === 'OVERDUE'
+        )
+      ),
+    [selectedDetail]
+  );
 
   useEffect(() => {
     if (!selectedId || detailCache[selectedId]) {
@@ -362,6 +374,7 @@ export default function CustomerDirectoryManager({
     setError('');
     setSuccess('');
     setDetailError('');
+    setReminderNotice(null);
   }
 
   function startNewCustomer() {
@@ -415,6 +428,29 @@ export default function CustomerDirectoryManager({
     setQuery('');
     setPage(1);
     setSuccess('Customer created.');
+  }
+
+  async function sendOverdueReminder() {
+    if (!selectedCustomer) {
+      return;
+    }
+
+    setReminderNotice(null);
+    setSendingReminder(true);
+
+    const response = await fetch(`/api/customers/${selectedCustomer.id}/credit-reminder`, { method: 'POST' });
+    const data = await response.json().catch(() => ({ error: 'Unable to send the overdue reminder email.' }));
+    setSendingReminder(false);
+
+    if (!response.ok) {
+      setReminderNotice({ tone: 'error', message: data.error ?? 'Unable to send the overdue reminder email.' });
+      return;
+    }
+
+    setReminderNotice({
+      tone: 'success',
+      message: `Reminder emailed to ${data.reminder.email} covering ${data.reminder.entryCount} overdue receivable(s).`
+    });
   }
 
   async function postPayment() {
@@ -673,6 +709,17 @@ export default function CustomerDirectoryManager({
               <Badge tone={customerTypeTone(selectedCustomer.type)}>{getCustomerTypeLabel(selectedCustomer.type)}</Badge>
             </div>
             <div className="flex flex-wrap gap-2">
+              {hasOverdueReceivables ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void sendOverdueReminder()}
+                  disabled={sendingReminder || !selectedCustomer.email}
+                  title={selectedCustomer.email ? undefined : 'Add an email address to this customer first.'}
+                >
+                  {sendingReminder ? 'Sending...' : 'Email overdue reminder'}
+                </Button>
+              ) : null}
               <Link
                 href={`/print/customer-statement/${selectedCustomer.id}`}
                 target="_blank"
@@ -689,6 +736,18 @@ export default function CustomerDirectoryManager({
               </Link>
             </div>
           </div>
+
+          {reminderNotice ? (
+            <div
+              className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
+                reminderNotice.tone === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-red-200 bg-red-50 text-red-700'
+              }`}
+            >
+              {reminderNotice.message}
+            </div>
+          ) : null}
 
           <div className="grid gap-6 xl:grid-cols-2">
             <div>

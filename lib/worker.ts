@@ -1,4 +1,5 @@
 import { NotificationType, WorkerJobStatus, WorkerJobType } from '@prisma/client';
+import { runCreditReminderScan } from '@/lib/credit-reminders';
 import { prisma } from '@/lib/prisma';
 
 const DEFAULT_STALE_JOB_MINUTES = 10;
@@ -88,6 +89,8 @@ async function lowStockScan(jobId: string, shopId: string) {
   });
 }
 
+const OPERATIONAL_JOB_TYPES = [WorkerJobType.LOW_STOCK_SCAN, WorkerJobType.CREDIT_REMINDER_SCAN] as const;
+
 export async function queueOperationalJobsForShop(shopId: string, userId?: string | null) {
   const now = new Date();
   const currentHour = startOfHour(now);
@@ -96,30 +99,37 @@ export async function queueOperationalJobsForShop(shopId: string, userId?: strin
     where: {
       shopId,
       status: { in: [WorkerJobStatus.QUEUED, WorkerJobStatus.RUNNING] },
-      type: WorkerJobType.LOW_STOCK_SCAN,
+      type: { in: [...OPERATIONAL_JOB_TYPES] },
       runAt: { lte: now }
     },
     select: { type: true, createdAt: true, runAt: true }
   });
 
-  const alreadyQueued = queuedOrRunning.some(
-    (job) => job.runAt >= currentHour || job.createdAt >= currentHour
-  );
+  let created = 0;
+  let skipped = 0;
 
-  if (alreadyQueued) {
-    return { created: 0, skipped: 1 };
+  for (const type of OPERATIONAL_JOB_TYPES) {
+    const alreadyQueued = queuedOrRunning.some(
+      (job) => job.type === type && (job.runAt >= currentHour || job.createdAt >= currentHour)
+    );
+
+    if (alreadyQueued) {
+      skipped += 1;
+      continue;
+    }
+
+    await prisma.workerJob.create({
+      data: {
+        shopId,
+        type,
+        createdById: userId ?? null,
+        runAt: now
+      }
+    });
+    created += 1;
   }
 
-  await prisma.workerJob.create({
-    data: {
-      shopId,
-      type: WorkerJobType.LOW_STOCK_SCAN,
-      createdById: userId ?? null,
-      runAt: now
-    }
-  });
-
-  return { created: 1, skipped: 0 };
+  return { created, skipped };
 }
 
 export async function recoverStaleRunningJobs() {
@@ -201,6 +211,8 @@ export async function processNextWorkerJob() {
 
     if (job.type === WorkerJobType.LOW_STOCK_SCAN) {
       await lowStockScan(job.id, job.shopId);
+    } else if (job.type === WorkerJobType.CREDIT_REMINDER_SCAN) {
+      await runCreditReminderScan(job.id, job.shopId);
     }
 
     await prisma.workerJob.update({
