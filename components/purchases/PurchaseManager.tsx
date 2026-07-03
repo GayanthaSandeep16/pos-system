@@ -343,6 +343,13 @@ export default function PurchaseManager({
                     {purchase.receivedAt ? (
                       <div className="text-xs text-stone-500">Received {dateTime(purchase.receivedAt)}</div>
                     ) : null}
+                    <Link
+                      href={`/print/purchase-order/${purchase.id}`}
+                      target="_blank"
+                      className="mt-2 inline-block text-xs font-semibold uppercase tracking-[0.14em] text-emerald-600 hover:text-emerald-700"
+                    >
+                      Print / Export PDF
+                    </Link>
                   </div>
                 </div>
 
