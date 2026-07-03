@@ -17,7 +17,7 @@ export default async function HomePage() {
           </div>
           <h1 className="text-5xl font-black tracking-tight text-stone-900 md:text-6xl">Run a real store, not a school project.</h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-600">
-            Vertex POS helps shop owners, managers, and cashiers handle onboarding, products, suppliers, purchases, checkout, receipts, stock movement, settings, and business reporting in one clean workspace.
+            Wevontis POS helps shop owners, managers, and cashiers handle onboarding, products, suppliers, purchases, checkout, receipts, stock movement, settings, and business reporting in one clean workspace.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link href="/signup" className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">

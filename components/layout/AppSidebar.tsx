@@ -444,7 +444,7 @@ export default function AppSidebar({
             <>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[15px] font-black tracking-tight text-stone-950">Vertex</span>
+                  <span className="text-[15px] font-black tracking-tight text-stone-950">Wevontis</span>
                   <span className="rounded bg-emerald-600 px-[5px] py-px text-[9px] font-bold uppercase tracking-widest text-white">
                     POS
                   </span>
@@ -599,7 +599,7 @@ export default function AppSidebar({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[14px] font-black tracking-tight text-stone-950">Vertex</span>
+                <span className="text-[14px] font-black tracking-tight text-stone-950">Wevontis</span>
                 <span className="rounded bg-emerald-600 px-[5px] py-px text-[8px] font-bold uppercase tracking-widest text-white">
                   POS
                 </span>

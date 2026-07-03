@@ -1,11 +1,11 @@
 # Cash drawer bridge example
 
-Vertex POS can now try live cash-drawer opening in this order:
+Wevontis POS can now try live cash-drawer opening in this order:
 
-1. `window.VertexPOS.openCashDrawer(...)`
-2. `window.__VERTEX_POS_BRIDGE__.openCashDrawer(...)`
+1. `window.WevontisPOS.openCashDrawer(...)`
+2. `window.__WEVONTIS_POS_BRIDGE__.openCashDrawer(...)`
 3. `POST` to `NEXT_PUBLIC_CASH_DRAWER_BRIDGE_URL`
-4. fallback browser event: `vertex-pos:cash-drawer-kick`
+4. fallback browser event: `wevontis-pos:cash-drawer-kick`
 
 ## Example local helper contract
 
@@ -35,4 +35,4 @@ Return:
 - Keep the helper local to the register machine.
 - Restrict the endpoint to localhost or the branch LAN only.
 - If you set `NEXT_PUBLIC_CASH_DRAWER_BRIDGE_TOKEN`, the browser sends it as `Authorization: Bearer <token>`.
-- If no bridge is available, Vertex POS still dispatches the browser event for custom listeners.
+- If no bridge is available, Wevontis POS still dispatches the browser event for custom listeners.

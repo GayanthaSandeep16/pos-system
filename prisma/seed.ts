@@ -27,7 +27,7 @@ async function main() {
   const passwordHash = await bcrypt.hash('password123', 12);
 
   const owner = await prisma.user.upsert({
-    where: { email: 'owner@vertexpos.local' },
+    where: { email: 'owner@wevontispos.local' },
     update: {
       emailVerifiedAt: new Date(),
       failedLoginAttempts: 0,
@@ -35,7 +35,7 @@ async function main() {
       forcePasswordReset: false
     },
     create: {
-      email: 'owner@vertexpos.local',
+      email: 'owner@wevontispos.local',
       name: 'Store Owner',
       passwordHash,
       emailVerifiedAt: new Date()
@@ -43,7 +43,7 @@ async function main() {
   });
 
   const manager = await prisma.user.upsert({
-    where: { email: 'manager@vertexpos.local' },
+    where: { email: 'manager@wevontispos.local' },
     update: {
       emailVerifiedAt: new Date(),
       failedLoginAttempts: 0,
@@ -51,7 +51,7 @@ async function main() {
       forcePasswordReset: false
     },
     create: {
-      email: 'manager@vertexpos.local',
+      email: 'manager@wevontispos.local',
       name: 'Store Manager',
       passwordHash,
       emailVerifiedAt: new Date()
@@ -59,7 +59,7 @@ async function main() {
   });
 
   const cashier = await prisma.user.upsert({
-    where: { email: 'cashier@vertexpos.local' },
+    where: { email: 'cashier@wevontispos.local' },
     update: {
       emailVerifiedAt: new Date(),
       failedLoginAttempts: 0,
@@ -67,7 +67,7 @@ async function main() {
       forcePasswordReset: false
     },
     create: {
-      email: 'cashier@vertexpos.local',
+      email: 'cashier@wevontispos.local',
       name: 'Main Cashier',
       passwordHash,
       emailVerifiedAt: new Date()
@@ -740,9 +740,9 @@ async function main() {
   });
 
   console.log('Seeded successfully — ProBuild Hardware Supply');
-  console.log('Owner:   owner@vertexpos.local / password123');
-  console.log('Manager: manager@vertexpos.local / password123');
-  console.log('Cashier: cashier@vertexpos.local / password123');
+  console.log('Owner:   owner@wevontispos.local / password123');
+  console.log('Manager: manager@wevontispos.local / password123');
+  console.log('Cashier: cashier@wevontispos.local / password123');
 }
 
 main()

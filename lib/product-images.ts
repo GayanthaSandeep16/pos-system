@@ -13,14 +13,13 @@ function sanitizeSegment(value: string) {
     .replace(/^-|-$/g, '') || 'shop';
 }
 
-function extensionFromMimeType(mimeType: string) {
-  if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') return '.jpg';
-  if (mimeType === 'image/png') return '.png';
-  if (mimeType === 'image/webp') return '.webp';
-  if (mimeType === 'image/gif') return '.gif';
-  if (mimeType === 'image/svg+xml') return '.svg';
-  return '.bin';
-}
+const ALLOWED_IMAGE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif'
+};
 
 function maxUploadBytes() {
   const mb = Number(process.env.MAX_PRODUCT_IMAGE_UPLOAD_MB || '5');
@@ -61,8 +60,9 @@ export async function saveProductImageUpload(shopId: string, file: File) {
     throw new Error('No upload file received.');
   }
 
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Only image uploads are allowed.');
+  const extension = ALLOWED_IMAGE_EXTENSIONS[file.type];
+  if (!extension) {
+    throw new Error('Only JPEG, PNG, WebP, or GIF image uploads are allowed.');
   }
 
   if (file.size <= 0) {
@@ -77,7 +77,6 @@ export async function saveProductImageUpload(shopId: string, file: File) {
   const year = String(now.getUTCFullYear());
   const month = String(now.getUTCMonth() + 1).padStart(2, '0');
   const safeShopId = sanitizeSegment(shopId);
-  const extension = extensionFromMimeType(file.type);
   const fileName = `${Date.now()}-${randomUUID()}${extension}`;
   const relativeDirectory = path.posix.join('/uploads/products', safeShopId, year, month);
   const relativePath = path.posix.join(relativeDirectory, fileName);

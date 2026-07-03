@@ -125,7 +125,7 @@ export type OfflineCheckoutDraft = {
   }>;
 };
 
-const STORAGE_PREFIX = 'vertex-pos';
+const STORAGE_PREFIX = 'wevontis-pos';
 
 function pad(value: number) {
   return value.toString().padStart(2, '0');

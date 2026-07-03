@@ -12,10 +12,10 @@ export type CashDrawerKickResult =
 
 declare global {
   interface Window {
-    VertexPOS?: {
+    WevontisPOS?: {
       openCashDrawer?: (payload: CashDrawerKickPayload) => Promise<unknown> | unknown;
     };
-    __VERTEX_POS_BRIDGE__?: {
+    __WEVONTIS_POS_BRIDGE__?: {
       openCashDrawer?: (payload: CashDrawerKickPayload) => Promise<unknown> | unknown;
     };
   }
@@ -23,7 +23,7 @@ declare global {
 
 function dispatchFallbackEvent(payload: CashDrawerKickPayload) {
   window.dispatchEvent(
-    new CustomEvent('vertex-pos:cash-drawer-kick', {
+    new CustomEvent('wevontis-pos:cash-drawer-kick', {
       detail: {
         mode: 'browser-event',
         ...payload
@@ -52,7 +52,7 @@ export async function openCashDrawer(payload: CashDrawerKickPayload): Promise<Ca
     };
   }
 
-  const browserBridge = window.VertexPOS?.openCashDrawer ?? window.__VERTEX_POS_BRIDGE__?.openCashDrawer;
+  const browserBridge = window.WevontisPOS?.openCashDrawer ?? window.__WEVONTIS_POS_BRIDGE__?.openCashDrawer;
 
   if (browserBridge) {
     await browserBridge(payload);

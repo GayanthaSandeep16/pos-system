@@ -101,7 +101,7 @@ export default function LoginForm({
                 <button
                   type="button"
                   onClick={() => {
-                    setEmail('owner@vertexpos.local');
+                    setEmail('owner@wevontispos.local');
                     setPassword('password123');
                   }}
                   className="mt-3 font-semibold text-sky-700 hover:text-sky-900"

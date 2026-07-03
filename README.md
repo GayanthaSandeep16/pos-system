@@ -1,6 +1,6 @@
-# Vertex-POS
+# Wevontis-POS
 
-Vertex-POS is a modern point-of-sale and retail operations platform built for real store workflows, not just checkout demos. It combines sales, register operations, inventory control, purchasing, supplier management, customer history, loyalty, receivables, reporting, multi-branch readiness, and audit-aware staff controls in a single full-stack Next.js application.
+Wevontis-POS is a modern point-of-sale and retail operations platform built for real store workflows, not just checkout demos. It combines sales, register operations, inventory control, purchasing, supplier management, customer history, loyalty, receivables, reporting, multi-branch readiness, and audit-aware staff controls in a single full-stack Next.js application.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
@@ -12,7 +12,7 @@ Vertex-POS is a modern point-of-sale and retail operations platform built for re
 
 ## Project Description
 
-Vertex-POS is a business-ready POS and operations system for retail environments that need more than simple sales entry. The app supports day-to-day store execution across checkout, receipts, register open/close, inventory movements, product and catalog management, purchasing, supplier returns, customer management, loyalty and receivables, reporting, branch transfers, notifications, and staff/security controls.
+Wevontis-POS is a business-ready POS and operations system for retail environments that need more than simple sales entry. The app supports day-to-day store execution across checkout, receipts, register open/close, inventory movements, product and catalog management, purchasing, supplier returns, customer management, loyalty and receivables, reporting, branch transfers, notifications, and staff/security controls.
 
 The codebase is structured as a production-minded full-stack application with server-side authorization, Prisma-backed domain models, role and permission enforcement, operational audit trails, worker-driven notifications, and practical store setup flows.
 
@@ -258,6 +258,8 @@ Run a single worker cycle if needed:
 npm run worker:once
 ```
 
+> In production on Vercel the long-running worker is replaced by a scheduled call to `/api/cron/worker` (configured in `vercel.json`). See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+
 ### 8. Optional validation commands
 
 ```bash
@@ -268,19 +270,27 @@ npm run build
 
 ## Environment Variables
 
-The repository currently includes the following environment variables in [.env.example](./.env.example):
+All variables live in [.env.example](./.env.example) — copy it to `.env` and adjust. Summary:
 
-```env
-DATABASE_URL=
-AUTH_SECRET=
-AUTH_TRUST_HOST=
-```
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres connection string (use the **pooled** URL on managed Postgres) |
+| `DIRECT_URL` | Direct/unpooled Postgres URL used by Prisma Migrate (same as `DATABASE_URL` locally) |
+| `AUTH_SECRET` | Auth.js JWT signing secret — generate a fresh one per environment |
+| `AUTH_TRUST_HOST` | Set `true` behind a proxy/host such as Vercel |
+| `APP_URL` | Public base URL used to build email links (verification, password reset) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | SMTP transport for outgoing mail |
+| `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` / `MAIL_REPLY_TO` / `MAIL_BRAND_NAME` | Sender identity and branding for outgoing mail |
+| `MAX_PRODUCT_IMAGE_UPLOAD_MB` | Product image upload size cap (default 5) |
+| `WORKER_CRON_SECRET` / `CRON_SECRET` | Bearer secret protecting `/api/cron/worker` (Vercel Cron sends `CRON_SECRET` automatically) |
+| `CREDIT_REMINDER_*` | Overdue credit reminder emails: `ENABLED`, `GRACE_DAYS`, `REPEAT_DAYS`, `MAX_PER_RUN` |
 
-What they are used for:
+## Production Deployment
 
-- `DATABASE_URL` - Prisma database connection string
-- `AUTH_SECRET` - Auth.js secret used for signing/auth security
-- `AUTH_TRUST_HOST` - enables trusted-host behavior for Auth.js in local/deployed environments where needed
+The production target is **Vercel + managed PostgreSQL**. The full plan — database setup and initialization, environment variables, build command (`prisma migrate deploy`), Vercel Cron for background jobs, bootstrap of the first shop, post-deploy checklist, and known limitations (notably product image storage) — is documented in:
+
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — step-by-step deployment plan
+- [docs/PRODUCTION_READINESS.md](./docs/PRODUCTION_READINESS.md) — security audit, fixes applied, and remaining pre-launch items
 
 ## Project Structure
 
@@ -341,7 +351,7 @@ Permissions are also enforced beyond role names for actions such as reports, ref
 
 ## Current Status
 
-Vertex-POS already demonstrates a broad retail operations surface area:
+Wevontis-POS already demonstrates a broad retail operations surface area:
 
 - full-stack Next.js architecture with Prisma-backed domain modeling
 - operational workflows beyond checkout, including purchasing, stock counts, receivables, and branch transfers
