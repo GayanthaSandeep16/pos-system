@@ -41,9 +41,8 @@ type CheckoutCustomer = {
 export default async function CheckoutPage() {
   const { shopId, shop, session, role, userId } = await getActiveShopContext();
 
-  await cleanupExpiredParkedSales(prisma, shopId);
-
-  const [products, categories, customers, settings, activeCashSession, parkedSales] = await Promise.all([
+  const [, products, categories, customers, settings, activeCashSession, parkedSales] = await Promise.all([
+    cleanupExpiredParkedSales(prisma, shopId),
     prisma.product.findMany({
       where: { shopId, isActive: true },
       orderBy: { name: 'asc' },

@@ -1539,7 +1539,7 @@ export default function CheckoutClient({
         </Card>
       ) : null}
 
-      <div className="grid gap-3 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
           {/* Scanner toolbar */}
           <div className="space-y-2 border-b border-stone-100 p-3">
@@ -1675,7 +1675,7 @@ export default function CheckoutClient({
             )}
           </div>
         </div>
-        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white xl:sticky xl:top-6">
+        <div className="rounded-xl border border-stone-200 bg-white lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
           {/* Compact header */}
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2 text-sm">

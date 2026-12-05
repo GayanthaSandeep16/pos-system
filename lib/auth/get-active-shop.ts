@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { getEffectivePermissionState } from '@/lib/permissions';
@@ -98,9 +99,8 @@ async function resolveActiveShopContext(mode: GuardMode) {
   };
 }
 
-export async function getActiveShopContext() {
-  return resolveActiveShopContext('redirect');
-}
+// cache(): layout + page both call this per request; resolve (4+ DB round trips) once.
+export const getActiveShopContext = cache(() => resolveActiveShopContext('redirect'));
 
 export async function getActiveShopContextOrThrow() {
   return resolveActiveShopContext('throw');

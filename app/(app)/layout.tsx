@@ -7,8 +7,8 @@ import { prisma } from '@/lib/prisma';
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { shop, role, userId, permissions } = await getActiveShopContext();
-  await ensureOperationalNotifications(shop.id);
-  const [memberships, notifications] = await Promise.all([
+  const [, memberships, notifications] = await Promise.all([
+    ensureOperationalNotifications(shop.id),
     prisma.userShop.findMany({
       where: {
         userId,
