@@ -1546,6 +1546,7 @@ export default function CheckoutClient({
             <form onSubmit={handleScanSubmit} className="flex gap-2">
               <Input
                 ref={scanInputRef}
+                aria-label="Scan barcode or SKU"
                 placeholder="Scan barcode or SKU → Enter to add  ·  F2 to focus"
                 value={scanQuery}
                 onChange={(e) => setScanQuery(e.target.value)}
@@ -1557,6 +1558,7 @@ export default function CheckoutClient({
               <Button type="submit" variant="secondary" className="shrink-0 px-4">Add</Button>
             </form>
             <Input
+              aria-label="Filter products"
               placeholder="Filter by name, variant, SKU, barcode or category…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -1565,9 +1567,6 @@ export default function CheckoutClient({
               <div className={`rounded-lg px-3 py-2 text-xs font-medium ${scanFeedback.tone === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
                 {scanFeedback.message}
               </div>
-            )}
-            {barcodeScannerNotes && (
-              <div className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-700">{barcodeScannerNotes}</div>
             )}
           </div>
 
@@ -1679,11 +1678,11 @@ export default function CheckoutClient({
         <div className="overflow-hidden rounded-xl border border-stone-200 bg-white xl:sticky xl:top-6">
           {/* Compact header */}
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex min-w-0 items-center gap-2 text-sm">
               <span className="font-bold text-stone-900">Checkout</span>
-              <span className="text-stone-400">· {cashierName}</span>
+              <span className="truncate text-stone-400">· {cashierName}</span>
             </div>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs">
               <span className="font-semibold text-stone-600">{itemCount} item{itemCount !== 1 ? 's' : ''}</span>
               <span className="text-stone-300">·</span>
               <span className="font-black text-stone-900">{money(total, currencySymbol)}</span>
@@ -1697,29 +1696,28 @@ export default function CheckoutClient({
             {cart.length ? (
               <div className="divide-y divide-stone-100 rounded-xl border border-stone-100">
                 {cart.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 px-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-stone-900">{item.name}</div>
-                      <div className="text-[11px] text-stone-400">
-                        {money(item.price, currencySymbol)}/unit
+                  <div key={item.id} className="space-y-2 px-3 py-2.5">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1 text-sm font-semibold leading-snug text-stone-900">{item.name}</div>
+                      <div className="shrink-0 text-sm font-bold text-stone-900">{money(Number(item.price) * item.qty, currencySymbol)}</div>
+                      <button type="button" aria-label={`Remove ${item.name} from cart`} title="Remove" onClick={() => removeFromCart(item.id)} className="-my-1.5 -mr-1.5 shrink-0 rounded-lg p-2 text-stone-400 hover:bg-red-50 hover:text-red-500 transition">✕</button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] text-stone-400">{money(item.price, currencySymbol)}/unit</div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button type="button" aria-label={`Decrease quantity of ${item.name}`} onClick={() => updateQty(item.id, 'decrease')} className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-sm font-bold text-stone-600 hover:bg-stone-50 transition">−</button>
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="0.001"
+                          value={item.qty}
+                          onChange={(e) => setCartItemQtyDirect(item.id, e.target.value)}
+                          aria-label={`Quantity of ${item.name}`}
+                          className="h-8 w-14 rounded-lg border border-stone-200 bg-white text-center text-sm font-semibold text-stone-900 outline-none focus:border-emerald-500"
+                        />
+                        <button type="button" aria-label={`Increase quantity of ${item.name}`} onClick={() => updateQty(item.id, 'increase')} className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-sm font-bold text-stone-600 hover:bg-stone-50 transition">+</button>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button type="button" onClick={() => updateQty(item.id, 'decrease')} className="flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 text-sm font-bold text-stone-600 hover:bg-stone-50 transition">−</button>
-                      <input
-                        type="number"
-                        step="0.001"
-                        min="0.001"
-                        value={item.qty}
-                        onChange={(e) => setCartItemQtyDirect(item.id, e.target.value)}
-                        className="h-7 w-14 rounded-lg border border-stone-200 bg-white text-center text-sm font-semibold text-stone-900 outline-none focus:border-emerald-500"
-                      />
-                      <button type="button" onClick={() => updateQty(item.id, 'increase')} className="flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 text-sm font-bold text-stone-600 hover:bg-stone-50 transition">+</button>
-                    </div>
-                    <div className="w-16 shrink-0 text-right text-sm font-bold text-stone-900">
-                      {money(Number(item.price) * item.qty, currencySymbol)}
-                    </div>
-                    <button type="button" onClick={() => removeFromCart(item.id)} className="shrink-0 rounded-lg p-1.5 text-stone-300 hover:bg-red-50 hover:text-red-500 transition">✕</button>
                   </div>
                 ))}
               </div>
@@ -1860,7 +1858,7 @@ export default function CheckoutClient({
                       type="button"
                       disabled={method === 'Cash' && !canAcceptCash}
                       onClick={() => updatePaymentLine(payments[0].id, { method })}
-                      className={`rounded-lg border py-2 text-[11px] font-semibold transition disabled:opacity-40 ${
+                      className={`rounded-lg border px-1 py-2 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-40 ${
                         payments.length === 1 && payments[0].method === method
                           ? 'border-emerald-600 bg-emerald-600 text-white'
                           : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-white'
@@ -1876,9 +1874,10 @@ export default function CheckoutClient({
                   const quickAmounts = getQuickCashAmounts(exactAmount).filter((amount) => amount !== exactAmount);
                   return (
                     <div key={payment.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3 space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <select
-                          className="h-9 flex-1 rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-900 outline-none focus:border-emerald-500"
+                          aria-label="Payment method"
+                          className="h-9 w-28 shrink-0 rounded-lg border border-stone-200 bg-white px-2 text-sm text-stone-900 outline-none focus:border-emerald-500"
                           value={payment.method}
                           onChange={(e) => updatePaymentLine(payment.id, { method: e.target.value as PaymentMethod })}
                         >
@@ -1891,12 +1890,13 @@ export default function CheckoutClient({
                         <Input
                           type="number"
                           step="0.01"
+                          aria-label={payment.method === 'Cash' ? 'Cash received' : 'Payment amount'}
                           placeholder={payment.method === 'Cash' ? 'Cash received' : 'Amount'}
                           value={payment.amount}
                           onChange={(e) => updatePaymentLine(payment.id, { amount: e.target.value })}
-                          className="flex-1"
+                          className="min-w-32 flex-1"
                         />
-                        <button type="button" onClick={() => removePaymentLine(payment.id)} disabled={payments.length === 1} className="shrink-0 rounded-lg px-2 text-stone-400 hover:text-red-500 disabled:opacity-30 transition">✕</button>
+                        <button type="button" aria-label="Remove payment line" title="Remove" onClick={() => removePaymentLine(payment.id)} disabled={payments.length === 1} className="shrink-0 rounded-lg px-2.5 text-stone-400 hover:text-red-500 disabled:opacity-30 transition">✕</button>
                       </div>
                       {requiresReferenceNumber(payment.method) && (
                         <Input

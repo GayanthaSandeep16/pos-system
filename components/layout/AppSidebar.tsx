@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PermissionKey, PermissionState } from '@/lib/permissions';
 
 type SidebarProps = {
@@ -377,6 +377,17 @@ export default function AppSidebar({
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // Collapse whenever the user clicks anywhere outside the sidebar (main content, any page).
+  useEffect(() => {
+    function onDocClick(event: MouseEvent) {
+      if (!window.matchMedia('(min-width: 1024px)').matches) return; // mobile drawer shares this state
+      // composedPath survives React swapping out the clicked node (e.g. the toggle button).
+      if (!event.composedPath().some((el) => el instanceof HTMLElement && el.tagName === 'ASIDE')) setIsCollapsed(true);
+    }
+    document.addEventListener('click', onDocClick);
+    return () => document.removeEventListener('click', onDocClick);
+  }, []);
   const [switchingShop, setSwitchingShop] = useState(false);
   const [switchError, setSwitchError] = useState('');
   const [hoverTooltip, setHoverTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
