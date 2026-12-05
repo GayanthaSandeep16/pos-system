@@ -1,16 +1,13 @@
 export type SaleInputItem = {
   productId: string;
-  variantId?: string | null;
   priceSnapshot?: number | null;
   qty: number;
 };
 
 export type PurchaseInputItem = {
   productId: string;
-  unitOfMeasureId: string;
   qty: number;
   unitCost: number;
-  ratioToBase?: number;
 };
 
 export type StockLevel = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
@@ -21,16 +18,15 @@ export function normalizeText(value: string | null | undefined) {
 }
 
 export function collapseSaleItems(items: SaleInputItem[]) {
-  const grouped = new Map<string, { qty: number; variantId: string | null; priceSnapshot: number | null }>();
+  const grouped = new Map<string, { qty: number; priceSnapshot: number | null }>();
 
   for (const item of items) {
-    const variantId = item.variantId ?? null;
     const priceSnapshot =
       item.priceSnapshot === null || item.priceSnapshot === undefined
         ? null
         : roundCurrency(Number(item.priceSnapshot));
-    const key = `${item.productId}:${variantId ?? 'base'}:${priceSnapshot ?? 'live'}`;
-    const current = grouped.get(key) ?? { qty: 0, variantId, priceSnapshot };
+    const key = `${item.productId}:${priceSnapshot ?? 'live'}`;
+    const current = grouped.get(key) ?? { qty: 0, priceSnapshot };
     current.qty += item.qty;
     grouped.set(key, current);
   }
@@ -39,7 +35,6 @@ export function collapseSaleItems(items: SaleInputItem[]) {
     const [productId] = key.split(':');
     return {
       productId,
-      variantId: value.variantId,
       priceSnapshot: value.priceSnapshot,
       qty: value.qty
     };
@@ -47,24 +42,21 @@ export function collapseSaleItems(items: SaleInputItem[]) {
 }
 
 export function collapsePurchaseItems(items: PurchaseInputItem[]) {
-  const grouped = new Map<string, { qty: number; extendedCost: number; ratioToBase: number }>();
+  const grouped = new Map<string, { qty: number; extendedCost: number }>();
 
   for (const item of items) {
-    const ratioToBase = item.ratioToBase ?? 1;
-    const key = `${item.productId}:${item.unitOfMeasureId}:${ratioToBase}:${item.unitCost}`;
-    const current = grouped.get(key) ?? { qty: 0, extendedCost: 0, ratioToBase };
+    const key = `${item.productId}:${item.unitCost}`;
+    const current = grouped.get(key) ?? { qty: 0, extendedCost: 0 };
     current.qty += item.qty;
     current.extendedCost += item.qty * item.unitCost;
     grouped.set(key, current);
   }
 
   return [...grouped.entries()].map(([key, value]) => {
-    const [productId, unitOfMeasureId] = key.split(':');
+    const [productId] = key.split(':');
     return ({
       productId,
-      unitOfMeasureId,
       qty: value.qty,
-      ratioToBase: value.ratioToBase,
       unitCost: value.qty > 0 ? roundCurrency(value.extendedCost / value.qty) : 0
     });
   });

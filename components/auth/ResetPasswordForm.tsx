@@ -16,6 +16,20 @@ export default function ResetPasswordForm({ token }: { token: string }) {
     event.preventDefault();
     setError('');
     setSuccess('');
+
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+    if (password.length > 72) {
+      setError('Password must be 72 characters or fewer.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
     setLoading(true);
 
     const response = await fetch('/api/auth/reset-password', {
@@ -65,6 +79,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
+                  maxLength={72}
                   required
                 />
               </div>
@@ -75,6 +90,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
                   type="password"
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
+                  maxLength={72}
                   required
                 />
               </div>

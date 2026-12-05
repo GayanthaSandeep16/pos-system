@@ -9,7 +9,6 @@ type CreateStockCountInput = {
   createdByUserId: string;
   title?: string | null;
   notes?: string | null;
-  isBlind: boolean;
 };
 
 type SaveStockCountInput = {
@@ -45,13 +44,6 @@ export const stockCountInclude = Prisma.validator<Prisma.StockCountInclude>()({
       name: true,
       email: true
     }
-  },
-  approvedByUser: {
-    select: {
-      id: true,
-      name: true,
-      email: true
-    }
   }
 });
 
@@ -63,10 +55,6 @@ function canManageApproval(role: ShopRole) {
   return role === 'MANAGER' || role === 'ADMIN';
 }
 
-export function shouldRevealBlindQuantities(stockCount: Pick<StockCountWithDetail, 'isBlind' | 'status'>) {
-  return !stockCount.isBlind || !['DRAFT', 'IN_PROGRESS'].includes(stockCount.status);
-}
-
 export function serializeStockCount(stockCount: StockCountWithDetail) {
   const countedItemCount = stockCount.items.filter((item) => item.actualQty !== null).length;
 
@@ -74,16 +62,11 @@ export function serializeStockCount(stockCount: StockCountWithDetail) {
     id: stockCount.id,
     shopId: stockCount.shopId,
     createdByUserId: stockCount.createdByUserId,
-    approvedByUserId: stockCount.approvedByUserId,
     referenceNumber: stockCount.referenceNumber,
     title: stockCount.title,
     status: stockCount.status,
-    isBlind: stockCount.isBlind,
-    revealBlindQuantities: shouldRevealBlindQuantities(stockCount),
     notes: stockCount.notes,
     startedAt: stockCount.startedAt?.toISOString() ?? null,
-    submittedAt: stockCount.submittedAt?.toISOString() ?? null,
-    approvedAt: stockCount.approvedAt?.toISOString() ?? null,
     postedAt: stockCount.postedAt?.toISOString() ?? null,
     createdAt: stockCount.createdAt.toISOString(),
     updatedAt: stockCount.updatedAt.toISOString(),
@@ -92,13 +75,6 @@ export function serializeStockCount(stockCount: StockCountWithDetail) {
       name: stockCount.createdByUser.name,
       email: stockCount.createdByUser.email
     },
-    approvedByUser: stockCount.approvedByUser
-      ? {
-          id: stockCount.approvedByUser.id,
-          name: stockCount.approvedByUser.name,
-          email: stockCount.approvedByUser.email
-        }
-      : null,
     itemCount: stockCount.items.length,
     countedItemCount,
     items: stockCount.items.map((item) => ({
@@ -163,7 +139,6 @@ export async function createStockCount(input: CreateStockCountInput): Promise<St
         referenceNumber,
         title: normalizeText(input.title),
         status: 'DRAFT',
-        isBlind: input.isBlind,
         notes: normalizeText(input.notes),
         items: {
           create: products.map((product) => ({
@@ -190,7 +165,6 @@ export async function createStockCount(input: CreateStockCountInput): Promise<St
       description: `Created stock count ${stockCount.referenceNumber}.`,
       metadata: {
         title: stockCount.title,
-        isBlind: stockCount.isBlind,
         itemCount: stockCount.items.length
       }
     });
@@ -275,86 +249,18 @@ export async function transitionStockCount({
   stockCountId: string;
   actorUserId: string;
   actorRole: ShopRole;
-  action: 'SUBMIT' | 'APPROVE' | 'POST' | 'CANCEL';
+  action: 'POST' | 'CANCEL';
 }): Promise<StockCountWithDetail> {
   return prisma.$transaction(async (tx) => {
     const stockCount = await getStockCountForAction(tx, shopId, stockCountId);
-
-    if (action === 'SUBMIT') {
-      if (!['DRAFT', 'IN_PROGRESS'].includes(stockCount.status)) {
-        throw new StockCountError('Only draft or in-progress counts can be submitted.');
-      }
-
-      if (stockCount.createdByUserId !== actorUserId && !canManageApproval(actorRole)) {
-        throw new StockCountError('You do not have access to submit this stock count.', 403);
-      }
-
-      if (stockCount.items.some((item) => item.actualQty === null)) {
-        throw new StockCountError('Every line must have an actual count before submission.');
-      }
-
-      const updated = await tx.stockCount.update({
-        where: { id: stockCount.id },
-        data: {
-          status: 'SUBMITTED',
-          startedAt: stockCount.startedAt ?? new Date(),
-          submittedAt: new Date()
-        },
-        include: stockCountInclude
-      });
-
-      await logActivity({
-        tx,
-        shopId,
-        userId: actorUserId,
-        action: 'STOCK_COUNT_SUBMITTED',
-        entityType: 'StockCount',
-        entityId: stockCount.id,
-        description: `Submitted stock count ${stockCount.referenceNumber} for approval.`
-      });
-
-      return updated;
-    }
-
-    if (action === 'APPROVE') {
-      if (!canManageApproval(actorRole)) {
-        throw new StockCountError('Manager or admin approval is required.', 403);
-      }
-
-      if (stockCount.status !== 'SUBMITTED') {
-        throw new StockCountError('Only submitted stock counts can be approved.');
-      }
-
-      const updated = await tx.stockCount.update({
-        where: { id: stockCount.id },
-        data: {
-          status: 'APPROVED',
-          approvedByUserId: actorUserId,
-          approvedAt: new Date()
-        },
-        include: stockCountInclude
-      });
-
-      await logActivity({
-        tx,
-        shopId,
-        userId: actorUserId,
-        action: 'STOCK_COUNT_APPROVED',
-        entityType: 'StockCount',
-        entityId: stockCount.id,
-        description: `Approved stock count ${stockCount.referenceNumber}.`
-      });
-
-      return updated;
-    }
 
     if (action === 'POST') {
       if (!canManageApproval(actorRole)) {
         throw new StockCountError('Only managers or admins can post variances.', 403);
       }
 
-      if (stockCount.status !== 'APPROVED' || stockCount.postedAt) {
-        throw new StockCountError('Only approved, unposted stock counts can be posted.');
+      if (!['DRAFT', 'IN_PROGRESS'].includes(stockCount.status) || stockCount.postedAt) {
+        throw new StockCountError('Only draft or in-progress, unposted stock counts can be posted.');
       }
 
       const productMap = new Map(
@@ -426,6 +332,7 @@ export async function transitionStockCount({
       return updated;
     }
 
+    // CANCEL
     if (stockCount.status === 'POSTED' || stockCount.status === 'CANCELLED') {
       throw new StockCountError('This stock count can no longer be cancelled.');
     }

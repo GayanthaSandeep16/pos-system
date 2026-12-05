@@ -4,19 +4,14 @@ import { saleSchema } from '@/lib/auth/validation';
 import { requireRole } from '@/lib/authz';
 import { apiErrorResponse } from '@/lib/api';
 import { logActivity } from '@/lib/activity';
-import { getCustomerLoyaltyBalance } from '@/lib/customer-operations';
-import {
-  calculateLoyaltyDiscount,
-  calculatePointsEarned,
-  getCustomerDisplayName
-} from '@/lib/customers';
+import { resolveDiscountAmount } from '@/lib/discounts';
+import { getCustomerDisplayName } from '@/lib/customers';
 import { getNextDocumentNumber } from '@/lib/document-sequence';
 import { collapseSaleItems, normalizeText, roundCurrency } from '@/lib/inventory';
 import {
   getSalePaymentSummaryLabel,
   validatePaymentsForSale
 } from '@/lib/payments';
-import { buildVariantLabel } from '@/lib/product-merchandising';
 import { prisma } from '@/lib/prisma';
 import { CASH_PAYMENT_METHOD, getActiveCashSession } from '@/lib/register';
 import { calculateTaxBreakdown } from '@/lib/shop-settings';
@@ -24,7 +19,6 @@ import { calculateTaxBreakdown } from '@/lib/shop-settings';
 type SaleConflict = {
   type: 'INSUFFICIENT_STOCK' | 'PRICE_CHANGED' | 'PRODUCT_UNAVAILABLE';
   productId: string;
-  variantId: string | null;
   productName: string;
   message: string;
   requestedQty?: number;
@@ -50,6 +44,7 @@ function serializeSale<T extends {
   createdAt: Date;
   subtotal: { toString(): string };
   taxAmount: { toString(): string };
+  discountValue: { toString(): string };
   discountAmount: { toString(): string };
   totalAmount: { toString(): string };
   changeDue: { toString(): string };
@@ -58,6 +53,7 @@ function serializeSale<T extends {
     ...sale,
     subtotal: sale.subtotal.toString(),
     taxAmount: sale.taxAmount.toString(),
+    discountValue: sale.discountValue.toString(),
     discountAmount: sale.discountAmount.toString(),
     totalAmount: sale.totalAmount.toString(),
     changeDue: sale.changeDue.toString(),
@@ -155,8 +151,6 @@ export async function POST(request: Request) {
     }));
     const isCreditSale = parsed.data.isCreditSale;
     const creditDueDate = parseOptionalDateInput(parsed.data.creditDueDate);
-    const loyaltyPointsToRedeem = parsed.data.loyaltyPointsToRedeem ?? 0;
-    const loyaltyDiscountAmount = calculateLoyaltyDiscount(loyaltyPointsToRedeem);
 
     if (isCreditSale && !creditDueDate) {
       return NextResponse.json(
@@ -209,9 +203,6 @@ export async function POST(request: Request) {
         where: {
           shopId,
           id: { in: items.map((item) => item.productId) }
-        },
-        include: {
-          variants: true
         }
       }),
       parsed.data.customerId
@@ -243,7 +234,6 @@ export async function POST(request: Request) {
         conflicts.push({
           type: 'PRODUCT_UNAVAILABLE',
           productId: item.productId,
-          variantId: item.variantId ?? null,
           productName: product?.name ?? 'Archived product',
           message: product
             ? `${product.name} is archived and cannot be sold.`
@@ -252,29 +242,13 @@ export async function POST(request: Request) {
         continue;
       }
 
-      const variant = item.variantId
-        ? product.variants.find((entry) => entry.id === item.variantId)
-        : null;
-
-      if (item.variantId && (!variant || !variant.isActive)) {
-        conflicts.push({
-          type: 'PRODUCT_UNAVAILABLE',
-          productId: item.productId,
-          variantId: item.variantId,
-          productName: product.name,
-          message: `A selected variant for ${product.name} is no longer available.`
-        });
-        continue;
-      }
-
-      const currentUnitPrice = Number(variant?.priceOverride ?? product.price);
+      const currentUnitPrice = Number(product.price);
       if (item.priceSnapshot !== null && item.priceSnapshot !== undefined) {
         const queuedPrice = roundCurrency(Number(item.priceSnapshot));
         if (queuedPrice !== roundCurrency(currentUnitPrice)) {
           conflicts.push({
             type: 'PRICE_CHANGED',
             productId: item.productId,
-            variantId: item.variantId ?? null,
             productName: product.name,
             queuedPrice,
             currentPrice: roundCurrency(currentUnitPrice),
@@ -294,7 +268,6 @@ export async function POST(request: Request) {
         conflicts.push({
           type: 'INSUFFICIENT_STOCK',
           productId,
-          variantId: null,
           productName: product.name,
           requestedQty: qty,
           availableQty: Number(product.stockQty),
@@ -312,13 +285,11 @@ export async function POST(request: Request) {
 
     const saleLines = items.map((item) => {
       const product = productMap.get(item.productId)!;
-      const variant = item.variantId ? product.variants.find((entry) => entry.id === item.variantId) ?? null : null;
-      const unitPrice = Number(variant?.priceOverride ?? product.price);
+      const unitPrice = Number(product.price);
 
       return {
         ...item,
         product,
-        variant,
         unitPrice,
         lineTotal: roundCurrency(unitPrice * item.qty)
       };
@@ -327,8 +298,16 @@ export async function POST(request: Request) {
     const subtotal = roundCurrency(
       saleLines.reduce((sum, line) => sum + line.lineTotal, 0)
     );
-    const manualDiscountAmount = roundCurrency(Number(parsed.data.discountAmount ?? 0));
-    const discountAmount = roundCurrency(manualDiscountAmount + loyaltyDiscountAmount);
+    const discountType = parsed.data.discountType;
+    // Older offline queue payloads only carry discountAmount — treat it as a fixed amount.
+    const discountValue = roundCurrency(
+      Number(parsed.data.discountValue ?? parsed.data.discountAmount ?? 0)
+    );
+    const discountAmount = resolveDiscountAmount({
+      discountType,
+      discountValue,
+      subtotal
+    });
     const taxBreakdown = calculateTaxBreakdown({
       subtotal,
       discountAmount,
@@ -369,15 +348,8 @@ export async function POST(request: Request) {
     const paymentMethodSummary = isCreditSale
       ? 'Customer Credit'
       : getSalePaymentSummaryLabel(paymentValidation.payments);
-    const pointsEarned = customer ? calculatePointsEarned(totalAmount) : 0;
 
     const sale = await prisma.$transaction(async (tx) => {
-      const currentLoyaltyBalance = customer ? await getCustomerLoyaltyBalance(tx, customer.id) : 0;
-
-      if (loyaltyPointsToRedeem > currentLoyaltyBalance) {
-        throw new Error('LOYALTY_BALANCE_EXCEEDED');
-      }
-
       const saleNumber = await getNextDocumentNumber(tx, {
         shopId,
         type: DocumentSequenceType.SALE,
@@ -402,24 +374,19 @@ export async function POST(request: Request) {
           customerPhone: normalizeText(parsed.data.customerPhone) ?? normalizeText(customer?.phone),
           subtotal,
           taxAmount,
+          discountType,
+          discountValue,
           discountAmount,
           totalAmount,
           changeDue: paymentValidation.summary.changeDue,
           paymentMethod: paymentMethodSummary,
           isCreditSale,
-          loyaltyPointsEarned: pointsEarned,
-          loyaltyPointsRedeemed: loyaltyPointsToRedeem,
-          loyaltyDiscountAmount,
           notes: normalizeText(parsed.data.notes),
           cashierName: session.user.name || session.user.email || 'Cashier',
           items: {
             create: saleLines.map((line) => ({
               productId: line.productId,
-              productVariantId: line.variant?.id ?? null,
               productName: line.product.name,
-              variantLabel: line.variant ? buildVariantLabel(line.variant) || null : null,
-              variantSkuSnapshot: line.variant?.sku ?? null,
-              variantBarcodeSnapshot: line.variant?.barcode ?? null,
               qty: line.qty,
               unitPrice: line.unitPrice,
               lineTotal: line.lineTotal
@@ -439,55 +406,19 @@ export async function POST(request: Request) {
         include: { items: true }
       });
 
-      if (customer) {
-        let nextBalance = currentLoyaltyBalance;
-
-        if (loyaltyPointsToRedeem > 0) {
-          nextBalance -= loyaltyPointsToRedeem;
-          await tx.customerLoyaltyLedger.create({
-            data: {
-              shopId,
-              customerId: customer.id,
-              saleId: saleRecord.id,
-              type: 'REDEEMED',
-              points: loyaltyPointsToRedeem,
-              balanceAfter: nextBalance,
-              note: `Redeemed for sale ${saleRecord.saleNumber}.`,
-              createdAt: occurredAt
-            }
-          });
-        }
-
-        if (pointsEarned > 0) {
-          nextBalance += pointsEarned;
-          await tx.customerLoyaltyLedger.create({
-            data: {
-              shopId,
-              customerId: customer.id,
-              saleId: saleRecord.id,
-              type: 'EARNED',
-              points: pointsEarned,
-              balanceAfter: nextBalance,
-              note: `Earned from sale ${saleRecord.saleNumber}.`,
-              createdAt: occurredAt
-            }
-          });
-        }
-
-        if (isCreditSale && creditDueDate) {
-          await tx.customerCreditLedger.create({
-            data: {
-              shopId,
-              customerId: customer.id,
-              saleId: saleRecord.id,
-              dueDate: creditDueDate,
-              originalAmount: totalAmount,
-              balance: totalAmount,
-              status: creditDueDate < new Date() ? 'OVERDUE' : 'OPEN',
-              createdAt: occurredAt
-            }
-          });
-        }
+      if (customer && isCreditSale && creditDueDate) {
+        await tx.customerCreditLedger.create({
+          data: {
+            shopId,
+            customerId: customer.id,
+            saleId: saleRecord.id,
+            dueDate: creditDueDate,
+            originalAmount: totalAmount,
+            balance: totalAmount,
+            status: creditDueDate < new Date() ? 'OVERDUE' : 'OPEN',
+            createdAt: occurredAt
+          }
+        });
       }
 
       for (const [productId, qty] of productQtyTotals) {
@@ -529,13 +460,10 @@ export async function POST(request: Request) {
           customerId: customer?.id ?? null,
           customerName: customer ? getCustomerDisplayName(customer) : normalizeText(parsed.data.customerName),
           itemCount: saleLines.reduce((sum, line) => sum + line.qty, 0),
-          variantLineCount: saleLines.filter((line) => line.variant).length,
           paymentMethod: paymentMethodSummary,
           paymentCount: paymentValidation.payments.length,
           isCreditSale,
           creditDueDate: creditDueDate?.toISOString() ?? null,
-          loyaltyPointsRedeemed: loyaltyPointsToRedeem,
-          loyaltyPointsEarned: pointsEarned,
           totalAmount,
           totalPaid: paymentValidation.summary.totalPaid,
           changeDue: paymentValidation.summary.changeDue,
@@ -561,13 +489,6 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    if (error instanceof Error && error.message === 'LOYALTY_BALANCE_EXCEEDED') {
-      return NextResponse.json(
-        { error: 'Customer does not have enough loyalty points for this redemption.' },
-        { status: 400 }
-      );
-    }
-
     return apiErrorResponse(error, 'Unable to complete sale.');
   }
 }

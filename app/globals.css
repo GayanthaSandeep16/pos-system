@@ -68,6 +68,15 @@ textarea::placeholder {
   background-clip: padding-box;
 }
 
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 ::selection {
   background: rgba(16, 185, 129, 0.18);
   color: #1c1917;

@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PermissionKey, PermissionState } from '@/lib/permissions';
 
 type SidebarProps = {
@@ -33,7 +33,6 @@ type IconName =
   | 'categories'
   | 'customers'
   | 'inventory'
-  | 'transfers'
   | 'suppliers'
   | 'purchases'
   | 'reports'
@@ -137,13 +136,6 @@ const sections: Array<{ title: string; links: NavLink[] }> = [
         requiredPermission: 'ADJUST_INVENTORY'
       },
       {
-        href: '/transfers',
-        label: 'Transfers',
-        description: 'Move stock between branches with send and receive controls.',
-        icon: 'transfers',
-        minRole: 'MANAGER'
-      },
-      {
         href: '/purchases',
         label: 'Purchases',
         description: 'Handle supplier orders and receiving.',
@@ -187,7 +179,7 @@ const sections: Array<{ title: string; links: NavLink[] }> = [
       {
         href: '/customers',
         label: 'Customers',
-        description: 'Track customer history, loyalty, and receivables.',
+        description: 'Track customer history and open receivables.',
         icon: 'customers',
         minRole: 'MANAGER'
       },
@@ -323,15 +315,6 @@ function SidebarIcon({ name, active = false }: { name: IconName; active?: boolea
           <path d="M9 12h6" />
         </svg>
       );
-    case 'transfers':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`${common} ${color}`}>
-          <path d="M7 7h10" />
-          <path d="m13 4 4 3-4 3" />
-          <path d="M17 17H7" />
-          <path d="m11 14-4 3 4 3" />
-        </svg>
-      );
     case 'suppliers':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`${common} ${color}`}>
@@ -394,8 +377,20 @@ export default function AppSidebar({
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // Collapse whenever the user clicks anywhere outside the sidebar (main content, any page).
+  useEffect(() => {
+    function onDocClick(event: MouseEvent) {
+      if (!window.matchMedia('(min-width: 1024px)').matches) return; // mobile drawer shares this state
+      // composedPath survives React swapping out the clicked node (e.g. the toggle button).
+      if (!event.composedPath().some((el) => el instanceof HTMLElement && el.tagName === 'ASIDE')) setIsCollapsed(true);
+    }
+    document.addEventListener('click', onDocClick);
+    return () => document.removeEventListener('click', onDocClick);
+  }, []);
   const [switchingShop, setSwitchingShop] = useState(false);
   const [switchError, setSwitchError] = useState('');
+  const [hoverTooltip, setHoverTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
   const shopTypeLabel = formatShopType(shopType);
 
   const visibleSections = useMemo(
@@ -460,7 +455,7 @@ export default function AppSidebar({
             <>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[15px] font-black tracking-tight text-stone-950">Vertex</span>
+                  <span className="text-[15px] font-black tracking-tight text-stone-950">Wevontis</span>
                   <span className="rounded bg-emerald-600 px-[5px] py-px text-[9px] font-bold uppercase tracking-widest text-white">
                     POS
                   </span>
@@ -527,7 +522,7 @@ export default function AppSidebar({
       <div className="mx-4 shrink-0 border-t border-stone-100" />
 
       {/* Nav */}
-      <nav className={`px-3 py-3 ${isCollapsed ? 'flex-1' : 'min-h-0 flex-1 overflow-y-auto'}`}>
+      <nav className="scrollbar-hide min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3">
         <div className="space-y-4">
           {visibleSections.map((section) => (
             <div key={section.title}>
@@ -545,6 +540,12 @@ export default function AppSidebar({
                       key={link.href}
                       href={link.href}
                       onClick={() => setIsMobileOpen(false)}
+                      onMouseEnter={(event) => {
+                        if (!isCollapsed) return;
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        setHoverTooltip({ label: link.label, top: rect.top + rect.height / 2, left: rect.right + 12 });
+                      }}
+                      onMouseLeave={() => setHoverTooltip(null)}
                       className={`group relative flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px] font-medium transition duration-150 ${
                         active
                           ? 'bg-emerald-50 text-stone-900 ring-1 ring-inset ring-emerald-200/70'
@@ -561,18 +562,7 @@ export default function AppSidebar({
                         <SidebarIcon name={link.icon} active={active} />
                       </div>
 
-                      {!isCollapsed ? (
-                        <span className="min-w-0 flex-1 truncate">{link.label}</span>
-                      ) : (
-                        <div className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 translate-x-1 opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100">
-                          <div className="relative flex items-center">
-                            <div className="absolute -left-[5px] top-1/2 h-0 w-0 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-stone-900" />
-                            <div className="whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg">
-                              {link.label}
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                      {!isCollapsed ? <span className="min-w-0 flex-1 truncate">{link.label}</span> : null}
                     </Link>
                   );
                 })}
@@ -620,7 +610,7 @@ export default function AppSidebar({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[14px] font-black tracking-tight text-stone-950">Vertex</span>
+                <span className="text-[14px] font-black tracking-tight text-stone-950">Wevontis</span>
                 <span className="rounded bg-emerald-600 px-[5px] py-px text-[8px] font-bold uppercase tracking-widest text-white">
                   POS
                 </span>
@@ -676,6 +666,18 @@ export default function AppSidebar({
       >
         <div className="flex h-full w-full flex-col">{sidebarContent}</div>
       </aside>
+
+      {isCollapsed && hoverTooltip ? (
+        <div
+          className="pointer-events-none fixed z-50 flex -translate-y-1/2 items-center"
+          style={{ top: hoverTooltip.top, left: hoverTooltip.left }}
+        >
+          <div className="absolute -left-[5px] top-1/2 h-0 w-0 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-stone-900" />
+          <div className="whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg">
+            {hoverTooltip.label}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

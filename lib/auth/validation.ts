@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { DISCOUNT_TYPES, MAX_DISCOUNT_PERCENT } from '@/lib/discounts';
 import { PAYMENT_METHODS } from '@/lib/payments';
 import { PERMISSION_KEYS } from '@/lib/permissions';
-import { CREATE_PURCHASE_STATUS_OPTIONS, MANUAL_PURCHASE_STATUS_OPTIONS } from '@/lib/purchases';
+import { PURCHASE_STATUS_OPTIONS } from '@/lib/purchases';
 import { SHOP_TYPE_OPTIONS } from '@/lib/shop-config';
 import {
   DEFAULT_PAYMENT_METHODS,
@@ -23,36 +24,6 @@ const permissionSchema = z.enum(PERMISSION_KEYS);
 const optionalText = () => z.string().trim().optional().nullable();
 const shopTypeSchema = z.enum(SHOP_TYPE_OPTIONS.map((option) => option.value) as [string, ...string[]]);
 const paymentMethodSchema = z.enum(PAYMENT_METHODS);
-const imageUrlSchema = z
-  .string()
-  .trim()
-  .min(1, 'Image is required.')
-  .max(600000, 'Image payload is too large.')
-  .refine(
-    (value) => value.startsWith('data:image/') || /^https?:\/\//i.test(value),
-    'Use an uploaded image or a valid image URL.'
-  );
-
-const productVariantSchema = z.object({
-  color: optionalText(),
-  size: optionalText(),
-  flavor: optionalText(),
-  model: optionalText(),
-  sku: z.string().trim().max(50).optional().nullable(),
-  barcode: z.string().trim().max(60).optional().nullable(),
-  priceOverride: z.coerce.number().min(0).optional().nullable(),
-  costOverride: z.coerce.number().min(0).optional().nullable(),
-  isActive: z.coerce.boolean().default(true)
-}).refine(
-  (input) => Boolean(input.color || input.size || input.flavor || input.model || input.sku || input.barcode),
-  'Add at least one variant identifier.'
-);
-
-const productImageSchema = z.object({
-  imageUrl: imageUrlSchema,
-  altText: z.string().trim().max(120).optional().nullable(),
-  sortOrder: z.coerce.number().int().min(0).max(999).default(0)
-});
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email').transform((value) => value.toLowerCase()),
@@ -107,8 +78,6 @@ export const onboardSchema = z.object({
     price: z.coerce.number().min(0),
     stockQty: z.coerce.number().min(0),
     reorderPoint: z.coerce.number().min(0),
-    trackBatches: z.coerce.boolean().optional().default(false),
-    trackExpiry: z.coerce.boolean().optional().default(false)
   })).default([])
 });
 
@@ -121,14 +90,8 @@ export const categoryUpdateSchema = categoryCreateSchema.extend({
   isActive: z.coerce.boolean().optional()
 });
 
-export const productAttributeSchema = z.object({
-  key: z.string().trim().min(1).max(60),
-  value: z.string().trim().min(1).max(120)
-});
-
 export const productSchema = z.object({
   categoryId: optionalText(),
-  baseUnitOfMeasureId: z.string().trim().min(1, 'Select a base unit.'),
   sku: z.string().trim().max(50).optional().nullable(),
   barcode: z.string().trim().max(60).optional().nullable(),
   name: z.string().trim().min(2).max(120),
@@ -139,16 +102,7 @@ export const productSchema = z.object({
   reorderPoint: z.coerce.number().min(0),
   location: z.string().trim().max(80).optional().nullable(),
   rackNumber: z.string().trim().max(40).optional().nullable(),
-  trackBatches: z.coerce.boolean().default(false),
-  trackExpiry: z.coerce.boolean().default(false),
   changeNote: z.string().trim().max(300).optional().nullable(),
-  uomConversions: z.array(z.object({
-    unitOfMeasureId: z.string().trim().min(1),
-    ratioToBase: z.coerce.number().positive('Pack conversion must be greater than zero.')
-  })).default([]),
-  attributes: z.array(productAttributeSchema).default([]),
-  variants: z.array(productVariantSchema).default([]),
-  images: z.array(productImageSchema).max(6).default([]),
   isActive: z.coerce.boolean().default(true)
 });
 
@@ -163,21 +117,13 @@ export const inventoryAdjustmentSchema = z.object({
   notes: optionalText()
 });
 
-export const productBatchSchema = z.object({
-  lotNumber: z.string().trim().min(2, 'Lot number is required.').max(80),
-  expiryDate: z.string().trim().optional().nullable().or(z.literal('')),
-  quantity: z.coerce.number().min(0),
-  notes: z.string().trim().max(300).optional().nullable()
-});
-
 export const stockCountCreateSchema = z.object({
   title: z.string().trim().max(120).optional().nullable(),
-  notes: z.string().trim().max(500).optional().nullable(),
-  isBlind: z.coerce.boolean().default(false)
+  notes: z.string().trim().max(500).optional().nullable()
 });
 
 export const stockCountUpdateSchema = z.object({
-  action: z.enum(['SAVE', 'SUBMIT', 'APPROVE', 'POST', 'CANCEL']),
+  action: z.enum(['SAVE', 'POST', 'CANCEL']),
   notes: z.string().trim().max(500).optional().nullable(),
   items: z.array(z.object({
     id: z.string().trim().min(1),
@@ -277,19 +223,27 @@ export const saleSchema = z.object({
   customerId: z.string().trim().optional().nullable(),
   customerName: z.string().trim().max(120).optional().nullable(),
   customerPhone: z.string().trim().max(40).optional().nullable(),
-  loyaltyPointsToRedeem: z.coerce.number().int().min(0).max(999999).default(0),
   isCreditSale: z.coerce.boolean().default(false),
   creditDueDate: z.string().trim().optional().nullable().or(z.literal('')),
+  discountType: z.enum(DISCOUNT_TYPES).default('AMOUNT'),
+  discountValue: z.coerce.number().min(0).max(999999.99).optional().nullable(),
   discountAmount: z.coerce.number().min(0).default(0),
   notes: z.string().trim().max(300).optional().nullable(),
   payments: z.array(salePaymentSchema).default([]),
   items: z.array(z.object({
     productId: z.string().trim().min(1),
-    variantId: z.string().trim().min(1).optional().nullable(),
     priceSnapshot: z.coerce.number().min(0).optional().nullable(),
     qty: z.coerce.number().positive()
   })).min(1)
 }).superRefine((input, ctx) => {
+  if (input.discountType === 'PERCENT' && (input.discountValue ?? 0) > MAX_DISCOUNT_PERCENT) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['discountValue'],
+      message: 'Percentage discount cannot exceed 100%.'
+    });
+  }
+
   if (input.isCreditSale) {
     if (!input.customerId?.trim()) {
       ctx.addIssue({
@@ -314,14 +268,6 @@ export const saleSchema = z.object({
         message: 'Credit sales should not include checkout payment lines.'
       });
     }
-  }
-
-  if (input.loyaltyPointsToRedeem > 0 && !input.customerId?.trim()) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['customerId'],
-      message: 'Attach a customer before redeeming loyalty points.'
-    });
   }
 });
 
@@ -363,13 +309,22 @@ export const parkedSaleCreateSchema = z.object({
   customerId: z.string().trim().optional().nullable(),
   customerName: z.string().trim().max(120).optional().nullable(),
   customerPhone: z.string().trim().max(40).optional().nullable(),
+  discountType: z.enum(DISCOUNT_TYPES).default('AMOUNT'),
+  discountValue: z.coerce.number().min(0).max(999999.99).optional().nullable(),
   discountAmount: z.coerce.number().min(0).default(0),
   notes: z.string().trim().max(300).optional().nullable(),
   items: z.array(z.object({
     productId: z.string().trim().min(1),
-    variantId: z.string().trim().min(1).optional().nullable(),
     qty: z.coerce.number().positive()
   })).min(1, 'Add at least one item before holding the cart.')
+}).superRefine((input, ctx) => {
+  if (input.discountType === 'PERCENT' && (input.discountValue ?? 0) > MAX_DISCOUNT_PERCENT) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['discountValue'],
+      message: 'Percentage discount cannot exceed 100%.'
+    });
+  }
 });
 
 export const receivablePaymentSchema = z.object({
@@ -383,61 +338,23 @@ export const receivablePaymentSchema = z.object({
 
 export const purchaseSchema = z.object({
   supplierId: z.string().trim().min(1),
-  status: z.enum(CREATE_PURCHASE_STATUS_OPTIONS).default('DRAFT'),
   notes: z.string().trim().max(300).optional().nullable(),
   items: z.array(z.object({
     productId: z.string().trim().min(1),
-    unitOfMeasureId: z.string().trim().min(1, 'Select a purchase unit.'),
     qty: z.coerce.number().positive(),
     unitCost: z.coerce.number().min(0)
   })).min(1)
 });
 
-export const stockTransferSchema = z.object({
-  toShopId: z.string().trim().min(1, 'Select a destination branch.'),
-  notes: z.string().trim().max(500).optional().nullable(),
-  items: z.array(z.object({
-    fromProductId: z.string().trim().min(1),
-    toProductId: z.string().trim().min(1),
-    qty: z.coerce.number().positive('Transfer quantity must be greater than zero.')
-  })).min(1, 'Add at least one transfer line.')
-});
-
-export const stockTransferActionSchema = z.object({
-  action: z.enum(['SEND', 'RECEIVE', 'CANCEL'])
-});
-
 export const purchaseStatusUpdateSchema = z.object({
   action: z.literal('UPDATE_STATUS'),
-  status: z.enum(MANUAL_PURCHASE_STATUS_OPTIONS),
+  status: z.enum(PURCHASE_STATUS_OPTIONS),
   notes: z.string().trim().max(300).optional().nullable()
 });
 
-export const purchaseReceiptSchema = z.object({
+export const purchaseReceiveSchema = z.object({
   action: z.literal('RECEIVE'),
-  receivedAt: z.string().trim().optional().nullable().or(z.literal('')),
-  notes: z.string().trim().max(300).optional().nullable(),
-  items: z.array(z.object({
-    purchaseItemId: z.string().trim().min(1),
-    qtyReceived: z.coerce.number().positive('Received quantity must be greater than zero.')
-  })).min(1, 'Add at least one received item.')
-});
-
-export const supplierInvoiceSchema = z.object({
-  action: z.literal('UPSERT_INVOICE'),
-  invoiceNumber: z.string().trim().min(1, 'Invoice number is required.').max(80),
-  invoiceDate: z.string().trim().min(1, 'Invoice date is required.'),
-  dueDate: z.string().trim().min(1, 'Due date is required.'),
-  totalAmount: z.coerce.number().positive('Invoice total must be greater than zero.').max(999999.99),
-  notes: z.string().trim().max(500).optional().nullable()
-});
-
-export const supplierPaymentSchema = z.object({
-  action: z.literal('RECORD_PAYMENT'),
-  method: z.enum(PAYMENT_METHODS),
-  amount: z.coerce.number().positive('Payment amount must be greater than zero.').max(999999.99),
-  referenceNumber: z.string().trim().max(80).optional().nullable(),
-  paidAt: z.string().trim().min(1, 'Payment date is required.')
+  notes: z.string().trim().max(300).optional().nullable()
 });
 
 export const settingSchema = z.object({
@@ -455,24 +372,19 @@ export const settingSchema = z.object({
   receiptHeader: z.string().trim().max(255).optional().nullable(),
   receiptFooter: z.string().trim().max(255).optional().nullable(),
   receiptWidth: z.enum(['58mm', '80mm']),
-  receiptShowBrandMark: z.coerce.boolean().default(false),
   printerSafeMode: z.coerce.boolean().default(true),
   defaultPaymentMethods: z.array(paymentMethodSchema).min(1).default(DEFAULT_PAYMENT_METHODS),
   printerName: z.string().trim().max(120).optional().nullable(),
   printerConnection: z.enum(PRINTER_CONNECTION_OPTIONS).default('MANUAL'),
   cashDrawerKickEnabled: z.coerce.boolean().default(false),
-  barcodeScannerNotes: z.string().trim().max(500).optional().nullable(),
   lowStockEnabled: z.coerce.boolean(),
   lowStockThreshold: z.coerce.number().int().min(0).max(9999),
   reorderSafetyStock: z.coerce.number().int().min(0).max(365).default(3),
-  offlineStockStrict: z.coerce.boolean().default(false),
-  offlineStockMaxAgeMinutes: z.coerce.number().int().min(5).max(1440).default(240),
   openingFloatRequired: z.coerce.boolean(),
   openingFloatAmount: z.coerce.number().min(0).max(999999.99),
   salePrefix: z.string().trim().min(2).max(10).regex(/^[A-Za-z0-9]+$/, 'Use letters or numbers only for the sale prefix'),
   receiptPrefix: z.string().trim().min(2).max(10).regex(/^[A-Za-z0-9]+$/, 'Use letters or numbers only for the receipt prefix'),
   purchasePrefix: z.string().trim().min(2).max(10).regex(/^[A-Za-z0-9]+$/, 'Use letters or numbers only for the purchase prefix'),
-  loyaltyEnabled: z.coerce.boolean().default(true)
 });
 
 export const staffCreateSchema = z.object({

@@ -1,4 +1,5 @@
 import { ParkedSaleType } from '@prisma/client';
+import { resolveDiscountAmount, type DiscountType } from '@/lib/discounts';
 import { roundCurrency } from '@/lib/inventory';
 
 export const PARKED_SALE_TTL_HOURS = 24;
@@ -29,16 +30,21 @@ export function getParkedSaleTypeLabel(type: ParkedSaleType) {
 export function calculateParkedSaleTotals(input: {
   items: Array<{ qty: number; unitPrice: number }>;
   taxRate: number;
-  discountAmount: number;
+  discountType?: DiscountType;
+  discountValue: number;
 }) {
   const subtotal = roundCurrency(input.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0));
   const taxAmount = roundCurrency(subtotal * (input.taxRate / 100));
-  const discountAmount = roundCurrency(input.discountAmount);
+  const discountType = input.discountType ?? 'AMOUNT';
+  const discountValue = roundCurrency(input.discountValue);
+  const discountAmount = resolveDiscountAmount({ discountType, discountValue, subtotal });
   const totalAmount = roundCurrency(subtotal + taxAmount - discountAmount);
 
   return {
     subtotal,
     taxAmount,
+    discountType,
+    discountValue,
     discountAmount,
     totalAmount
   };

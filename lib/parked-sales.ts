@@ -32,6 +32,8 @@ export type SerializedParkedSale = {
   notes: string | null;
   subtotal: string;
   taxAmount: string;
+  discountType: ParkedSale['discountType'];
+  discountValue: string;
   discountAmount: string;
   totalAmount: string;
   status: ParkedSale['status'];
@@ -44,9 +46,7 @@ export type SerializedParkedSale = {
   items: Array<{
     id: string;
     productId: string;
-    productVariantId: string | null;
     productName: string;
-    variantLabel: string | null;
     qty: number;
     unitPrice: string;
     lineTotal: string;
@@ -109,6 +109,8 @@ export function serializeParkedSale(record: ParkedSaleRecord): SerializedParkedS
     notes: record.notes ?? null,
     subtotal: record.subtotal.toString(),
     taxAmount: record.taxAmount.toString(),
+    discountType: record.discountType,
+    discountValue: record.discountValue.toString(),
     discountAmount: record.discountAmount.toString(),
     totalAmount: record.totalAmount.toString(),
     status: record.status,
@@ -121,9 +123,7 @@ export function serializeParkedSale(record: ParkedSaleRecord): SerializedParkedS
     items: record.items.map((item) => ({
       id: item.id,
       productId: item.productId,
-      productVariantId: item.productVariantId ?? null,
       productName: item.productName,
-      variantLabel: item.variantLabel ?? null,
       qty: Number(item.qty),
       unitPrice: item.unitPrice.toString(),
       lineTotal: item.lineTotal.toString(),

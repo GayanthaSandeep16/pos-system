@@ -19,6 +19,7 @@ export default function CategoryManager({ initialCategories }: { initialCategori
   const [categories, setCategories] = useState(initialCategories);
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
+  const [nameError, setNameError] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const parents = useMemo(() => categories.filter((item) => !item.parentId), [categories]);
@@ -26,6 +27,21 @@ export default function CategoryManager({ initialCategories }: { initialCategori
   async function addCategory() {
     setError('');
     setSuccess('');
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setNameError('Category name is required.');
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setNameError('Category name must be at least 2 characters.');
+      return;
+    }
+    if (trimmedName.length > 60) {
+      setNameError('Category name must be 60 characters or fewer.');
+      return;
+    }
+    setNameError('');
 
     const response = await fetch('/api/categories', {
       method: 'POST',
@@ -96,7 +112,18 @@ export default function CategoryManager({ initialCategories }: { initialCategori
         <div className="mt-5 grid gap-4">
           <div>
             <label className="mb-2 block text-sm font-semibold">Category name</label>
-            <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Soft Drinks" />
+            <Input
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameError('');
+              }}
+              placeholder="Paints"
+              maxLength={60}
+              aria-invalid={Boolean(nameError)}
+              className={nameError ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : ''}
+            />
+            {nameError ? <p className="mt-1 text-xs text-red-600">{nameError}</p> : null}
           </div>
           <div>
             <label className="mb-2 block text-sm font-semibold">Parent category</label>

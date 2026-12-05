@@ -61,7 +61,7 @@ function getMailTransport() {
 
 function getMailFrom() {
   const address = getRequiredEnv('MAIL_FROM_ADDRESS');
-  const name = process.env.MAIL_FROM_NAME?.trim() || 'Vertex POS';
+  const name = process.env.MAIL_FROM_NAME?.trim() || 'Wevontis POS';
   return `${name} <${address}>`;
 }
 
@@ -116,17 +116,27 @@ function escapeHtml(value: string) {
 }
 
 function getBrandName() {
-  return process.env.MAIL_BRAND_NAME?.trim() || 'Vertex POS';
+  return process.env.MAIL_BRAND_NAME?.trim() || 'Wevontis POS';
 }
 
 function wrapEmailHtml({ preview, title, bodyHtml, ctaLabel, ctaUrl, footerHtml }: {
   preview: string;
   title: string;
   bodyHtml: string;
-  ctaLabel: string;
-  ctaUrl: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
   footerHtml: string;
 }) {
+  const ctaHtml = ctaLabel && ctaUrl
+    ? `
+                <div style="margin-top:28px;">
+                  <a href="${ctaUrl}" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:14px;">${escapeHtml(ctaLabel)}</a>
+                </div>
+                <div style="margin-top:24px;font-size:13px;line-height:22px;color:#78716c;word-break:break-word;">
+                  If the button does not work, copy and paste this link into your browser:<br />
+                  <a href="${ctaUrl}" style="color:#059669;text-decoration:none;">${ctaUrl}</a>
+                </div>`
+    : '';
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -150,14 +160,7 @@ function wrapEmailHtml({ preview, title, bodyHtml, ctaLabel, ctaUrl, footerHtml 
             <tr>
               <td style="padding:32px;">
                 <h1 style="margin:0 0 16px;font-size:28px;line-height:34px;color:#111827;">${escapeHtml(title)}</h1>
-                <div style="font-size:15px;line-height:26px;color:#44403c;">${bodyHtml}</div>
-                <div style="margin-top:28px;">
-                  <a href="${ctaUrl}" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:14px;">${escapeHtml(ctaLabel)}</a>
-                </div>
-                <div style="margin-top:24px;font-size:13px;line-height:22px;color:#78716c;word-break:break-word;">
-                  If the button does not work, copy and paste this link into your browser:<br />
-                  <a href="${ctaUrl}" style="color:#059669;text-decoration:none;">${ctaUrl}</a>
-                </div>
+                <div style="font-size:15px;line-height:26px;color:#44403c;">${bodyHtml}</div>${ctaHtml}
               </td>
             </tr>
             <tr>
@@ -210,6 +213,96 @@ export async function sendEmailVerificationEmail({
       ctaLabel: 'Verify email',
       ctaUrl: verificationUrl,
       footerHtml: `If you did not create this account, you can safely ignore this email or contact <a href="mailto:${escapeHtml(getSupportEmail())}" style="color:#059669;text-decoration:none;">${escapeHtml(getSupportEmail())}</a>.`
+    })
+  });
+}
+
+export type CreditReminderEmailEntry = {
+  saleNumber: string;
+  dueDate: Date;
+  daysOverdue: number;
+  balance: number;
+};
+
+function formatMoney(amount: number, currencySymbol: string) {
+  return `${currencySymbol}${amount.toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+}
+
+export async function sendCreditOverdueReminderEmail({
+  to,
+  shopName,
+  shopEmail,
+  currencySymbol,
+  entries
+}: {
+  to: MailRecipient;
+  shopName: string;
+  shopEmail?: string | null;
+  currencySymbol: string;
+  entries: CreditReminderEmailEntry[];
+}) {
+  const subject = `Payment reminder from ${shopName}`;
+  const totalDue = entries.reduce((sum, entry) => sum + entry.balance, 0);
+  const contactEmail = shopEmail?.trim() || getSupportEmail();
+  const dueLabel = (entry: CreditReminderEmailEntry) =>
+    entry.dueDate.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+
+  const rowsHtml = entries
+    .map(
+      (entry) => `
+        <tr>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-size:14px;color:#1c1917;">${escapeHtml(entry.saleNumber)}</td>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-size:14px;color:#1c1917;">${escapeHtml(dueLabel(entry))}</td>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-size:14px;color:#b91c1c;">${entry.daysOverdue} day(s)</td>
+          <td style="padding:10px 12px;border-bottom:1px solid #e7e5e4;font-size:14px;color:#1c1917;text-align:right;font-weight:700;">${escapeHtml(formatMoney(entry.balance, currencySymbol))}</td>
+        </tr>`
+    )
+    .join('');
+
+  return sendTransactionalEmail({
+    to,
+    subject,
+    replyTo: contactEmail,
+    text: [
+      `Hello${to.name ? ` ${to.name}` : ''},`,
+      '',
+      `This is a friendly reminder from ${shopName} that the following receivable(s) are past due:`,
+      '',
+      ...entries.map(
+        (entry) =>
+          `- ${entry.saleNumber}: ${formatMoney(entry.balance, currencySymbol)} (due ${dueLabel(entry)}, ${entry.daysOverdue} day(s) overdue)`
+      ),
+      '',
+      `Total amount due: ${formatMoney(totalDue, currencySymbol)}`,
+      '',
+      `Please settle the outstanding balance at your earliest convenience. If you have already made this payment, kindly disregard this message.`,
+      `Questions? Contact us at ${contactEmail}.`
+    ].join('\n'),
+    html: wrapEmailHtml({
+      preview: `You have ${formatMoney(totalDue, currencySymbol)} in overdue payments at ${shopName}.`,
+      title: 'Payment reminder',
+      bodyHtml: `
+        <p style="margin:0 0 14px;">Hello${to.name ? `, ${escapeHtml(to.name)}` : ''}.</p>
+        <p style="margin:0 0 14px;">This is a friendly reminder from <strong>${escapeHtml(shopName)}</strong> that the following receivable(s) are past due:</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e7e5e4;border-radius:12px;border-collapse:separate;overflow:hidden;">
+          <tr style="background:#f5f5f4;">
+            <th style="padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#78716c;text-align:left;">Sale</th>
+            <th style="padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#78716c;text-align:left;">Due date</th>
+            <th style="padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#78716c;text-align:left;">Overdue</th>
+            <th style="padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#78716c;text-align:right;">Balance</th>
+          </tr>
+          ${rowsHtml}
+          <tr>
+            <td colspan="3" style="padding:12px;font-size:14px;font-weight:700;color:#1c1917;">Total due</td>
+            <td style="padding:12px;font-size:15px;font-weight:800;color:#b91c1c;text-align:right;">${escapeHtml(formatMoney(totalDue, currencySymbol))}</td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0;">Please settle the outstanding balance at your earliest convenience. If you have already made this payment, kindly disregard this message.</p>
+      `,
+      footerHtml: `Questions about this reminder? Contact <strong>${escapeHtml(shopName)}</strong> at <a href="mailto:${escapeHtml(contactEmail)}" style="color:#059669;text-decoration:none;">${escapeHtml(contactEmail)}</a>.`
     })
   });
 }

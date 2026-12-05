@@ -1,9 +1,8 @@
-import { redirect } from 'next/navigation';
 import AppHeader from '@/components/layout/AppHeader';
 import ProductManager from '@/components/products/ProductManager';
 import { getActiveShopContext } from '@/lib/auth/get-active-shop';
 import { prisma } from '@/lib/prisma';
-import { ensureUnitsOfMeasure } from '@/lib/uom';
+import { redirect } from 'next/navigation';
 
 export default async function ProductsPage() {
   const { shopId, permissions } = await getActiveShopContext();
@@ -14,27 +13,11 @@ export default async function ProductsPage() {
     redirect('/dashboard');
   }
 
-  const units = await ensureUnitsOfMeasure(shopId);
   const [products, categories, settings] = await Promise.all([
     prisma.product.findMany({
       where: { shopId },
       include: {
         category: true,
-        baseUnitOfMeasure: true,
-        uomConversions: {
-          include: {
-            unitOfMeasure: true
-          },
-          orderBy: {
-            ratioToBase: 'asc'
-          }
-        },
-        variants: {
-          orderBy: { createdAt: 'asc' }
-        },
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }]
-        },
         priceHistory: {
           include: {
             changedByUser: {
@@ -60,15 +43,10 @@ export default async function ProductsPage() {
           },
           orderBy: { effectiveDate: 'desc' },
           take: 5
-        },
-        attributes: {
-          orderBy: { key: 'asc' }
-        },
-        batches: {
-          orderBy: [{ expiryDate: 'asc' }, { receivedAt: 'desc' }]
         }
       },
-      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }]
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
+      take: 5000
     }),
     prisma.category.findMany({
       where: { shopId },
@@ -88,18 +66,6 @@ export default async function ProductsPage() {
           ...product,
           cost: canViewPurchaseCosts ? product.cost.toString() : '0',
           price: product.price.toString(),
-          baseUnitOfMeasure: product.baseUnitOfMeasure,
-          variants: product.variants.map((variant) => ({
-            ...variant,
-            priceOverride: variant.priceOverride?.toString() ?? null,
-            costOverride: variant.costOverride?.toString() ?? null,
-            createdAt: variant.createdAt.toISOString(),
-            updatedAt: variant.updatedAt.toISOString()
-          })),
-          images: product.images.map((image) => ({
-            ...image,
-            createdAt: image.createdAt.toISOString()
-          })),
           priceHistory: product.priceHistory.map((entry) => ({
             ...entry,
             previousPrice: entry.previousPrice.toString(),
@@ -115,32 +81,13 @@ export default async function ProductsPage() {
             createdAt: entry.createdAt.toISOString()
           })),
           stockQty: Number(product.stockQty),
-          reorderPoint: Number(product.reorderPoint),
-          uomConversions: product.uomConversions.map((conversion) => ({
-            id: conversion.id,
-            unitOfMeasureId: conversion.unitOfMeasureId,
-            ratioToBase: Number(conversion.ratioToBase),
-            unitOfMeasure: conversion.unitOfMeasure
-          })),
-          attributes: product.attributes,
-          batches: product.batches.map((batch) => ({
-            id: batch.id,
-            lotNumber: batch.lotNumber,
-            expiryDate: batch.expiryDate?.toISOString() ?? null,
-            quantity: Number(batch.quantity)
-          }))
+          reorderPoint: Number(product.reorderPoint)
         }))}
         categories={categories}
-        units={units}
         canEditProducts={canEditProducts}
         canViewPurchaseCosts={canViewPurchaseCosts}
         currencySymbol={settings?.currencySymbol ?? '₱'}
         lowStockThreshold={settings?.lowStockThreshold ?? 5}
-        inventoryDefaults={{
-          batchTrackingEnabled: settings?.batchTrackingEnabled ?? false,
-          expiryTrackingEnabled: settings?.expiryTrackingEnabled ?? false,
-          expiryAlertDays: settings?.expiryAlertDays ?? 30
-        }}
       />
     </div>
   );

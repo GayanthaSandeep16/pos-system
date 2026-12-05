@@ -7,7 +7,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: { default: 'Vertex POS', template: '%s | Vertex POS' },
+  title: { default: 'Wevontis POS', template: '%s | Wevontis POS' },
   description: 'Production-minded POS, inventory, supplier, reporting, and shop management system.'
 };
 

@@ -7,5 +7,9 @@ dist
 prisma/dev.db
 *.log
 *.tsbuildinfo
-public/uploads/products/*
-!public/uploads/products/.gitkeep
+.env*.local
+.idea
+.playwright-mcp
+.claude/settings.local.json
+.vercel
+.DS_Store

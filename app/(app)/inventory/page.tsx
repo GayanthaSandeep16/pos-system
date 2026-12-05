@@ -4,37 +4,16 @@ import InventoryManager from '@/components/inventory/InventoryManager';
 import Button from '@/components/ui/Button';
 import { requirePagePermission } from '@/lib/authz';
 import { ensureInventoryReasons } from '@/lib/inventory-reasons';
-import { getSmartReorderSuggestions } from '@/lib/owner-analytics';
 import { prisma } from '@/lib/prisma';
-import { ensureUnitsOfMeasure } from '@/lib/uom';
 
 export default async function InventoryPage() {
   const { shopId } = await requirePagePermission('ADJUST_INVENTORY');
   const reasons = await ensureInventoryReasons(shopId);
-  await ensureUnitsOfMeasure(shopId);
 
-  const [settings, products, movements, batches, reorderSuggestions] = await Promise.all([
+  const [settings, products, movements] = await Promise.all([
     prisma.shopSetting.findUnique({ where: { shopId } }),
     prisma.product.findMany({
       where: { shopId },
-      include: {
-        baseUnitOfMeasure: true,
-        variants: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'asc' }
-        },
-        uomConversions: {
-          include: {
-            unitOfMeasure: true
-          },
-          orderBy: {
-            ratioToBase: 'asc'
-          }
-        },
-        batches: {
-          orderBy: [{ expiryDate: 'asc' }, { receivedAt: 'desc' }]
-        }
-      },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }]
     }),
     prisma.inventoryMovement.findMany({
@@ -45,31 +24,14 @@ export default async function InventoryPage() {
       },
       orderBy: { createdAt: 'desc' },
       take: 80
-    }),
-    prisma.productBatch.findMany({
-      where: { shopId },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            sku: true,
-            trackBatches: true,
-            trackExpiry: true
-          }
-        }
-      },
-      orderBy: [{ expiryDate: 'asc' }, { receivedAt: 'desc' }],
-      take: 120
-    }),
-    getSmartReorderSuggestions(shopId)
+    })
   ]);
 
   return (
     <div className="space-y-6">
       <AppHeader
         title="Inventory"
-        subtitle="Review stock health, use counts, transfers, and supplier returns for normal workflows, and reserve stock corrections for exceptional write-offs or opening-balance fixes."
+        subtitle="Review stock health, use counts, and supplier returns for normal workflows, and reserve stock corrections for exceptional write-offs or opening-balance fixes."
         actions={
           <>
             <Link href="/stock-counts">
@@ -94,51 +56,12 @@ export default async function InventoryPage() {
           barcode: product.barcode,
           stockQty: Number(product.stockQty),
           reorderPoint: Number(product.reorderPoint),
-          baseUnitOfMeasure: product.baseUnitOfMeasure,
-          variants: product.variants.map((variant) => ({
-            id: variant.id,
-            color: variant.color,
-            size: variant.size,
-            flavor: variant.flavor,
-            model: variant.model,
-            sku: variant.sku,
-            barcode: variant.barcode
-          })),
-          uomConversions: product.uomConversions.map((conversion) => ({
-            id: conversion.id,
-            unitOfMeasureId: conversion.unitOfMeasureId,
-            ratioToBase: Number(conversion.ratioToBase),
-            unitOfMeasure: conversion.unitOfMeasure
-          })),
-          trackBatches: product.trackBatches,
-          trackExpiry: product.trackExpiry,
-          batches: product.batches.map((batch) => ({
-            id: batch.id,
-            lotNumber: batch.lotNumber,
-            expiryDate: batch.expiryDate?.toISOString() ?? null,
-            quantity: Number(batch.quantity)
-          })),
           isActive: product.isActive
         }))}
         reasons={reasons.map((reason) => ({
           id: reason.id,
           code: reason.code,
           label: reason.label
-        }))}
-        batches={batches.map((batch) => ({
-          id: batch.id,
-          lotNumber: batch.lotNumber,
-          expiryDate: batch.expiryDate?.toISOString() ?? null,
-          quantity: Number(batch.quantity),
-          receivedAt: batch.receivedAt.toISOString(),
-          notes: batch.notes,
-          product: {
-            id: batch.product.id,
-            name: batch.product.name,
-            sku: batch.product.sku,
-            trackBatches: batch.product.trackBatches,
-            trackExpiry: batch.product.trackExpiry
-          }
         }))}
         movements={movements.map((movement) => ({
           id: movement.id,
@@ -157,14 +80,6 @@ export default async function InventoryPage() {
           }
         }))}
         lowStockThreshold={settings?.lowStockThreshold ?? 5}
-        currencySymbol={settings?.currencySymbol ?? 'PHP '}
-        reorderSuggestions={reorderSuggestions}
-        inventoryFeatures={{
-          batchTrackingEnabled: settings?.batchTrackingEnabled ?? false,
-          expiryTrackingEnabled: settings?.expiryTrackingEnabled ?? false,
-          fefoEnabled: settings?.fefoEnabled ?? false,
-          expiryAlertDays: settings?.expiryAlertDays ?? 30
-        }}
       />
     </div>
   );

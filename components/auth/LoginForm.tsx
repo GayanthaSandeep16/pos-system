@@ -101,7 +101,7 @@ export default function LoginForm({
                 <button
                   type="button"
                   onClick={() => {
-                    setEmail('owner@vertexpos.local');
+                    setEmail('owner@wevontispos.local');
                     setPassword('password123');
                   }}
                   className="mt-3 font-semibold text-sky-700 hover:text-sky-900"
@@ -113,7 +113,6 @@ export default function LoginForm({
             {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
             <Button type="submit" className="w-full" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</Button>
           </form>
-          <p className="mt-6 text-center text-sm text-stone-600">Don&apos;t have an account? <button type="button" onClick={() => router.push('/signup')} className="font-semibold text-emerald-600 hover:text-emerald-700">Create one</button></p>
         </div>
       </div>
     </main>

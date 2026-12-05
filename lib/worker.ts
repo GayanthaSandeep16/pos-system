@@ -1,4 +1,5 @@
 import { NotificationType, WorkerJobStatus, WorkerJobType } from '@prisma/client';
+import { runCreditReminderScan } from '@/lib/credit-reminders';
 import { prisma } from '@/lib/prisma';
 
 const DEFAULT_STALE_JOB_MINUTES = 10;
@@ -18,10 +19,6 @@ function startOfHour(date = new Date()) {
   const value = new Date(date);
   value.setMinutes(0, 0, 0);
   return value;
-}
-
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
 async function createNotificationOncePerDay({
@@ -92,121 +89,47 @@ async function lowStockScan(jobId: string, shopId: string) {
   });
 }
 
-async function dailySummary(jobId: string, shopId: string) {
-  const start = startOfToday();
-  const settings = await prisma.shopSetting.findUnique({ where: { shopId } });
-
-  const [sales, purchaseReceipts] = await Promise.all([
-    prisma.sale.aggregate({
-      where: { shopId, status: 'COMPLETED', createdAt: { gte: start } },
-      _count: true,
-      _sum: { totalAmount: true }
-    }),
-    prisma.purchaseReceipt.findMany({
-      where: { shopId, receivedAt: { gte: start } },
-      select: {
-        purchaseId: true,
-        items: {
-          select: {
-            qtyReceived: true,
-            purchaseItem: {
-              select: {
-                unitCost: true
-              }
-            }
-          }
-        }
-      }
-    })
-  ]);
-
-  const purchaseSpend = purchaseReceipts.reduce(
-    (sum, receipt) =>
-      sum +
-      receipt.items.reduce(
-        (receiptSum, item) => receiptSum + Number(item.qtyReceived) * Number(item.purchaseItem.unitCost.toString()),
-        0
-      ),
-    0
-  );
-  const purchaseCount = new Set(purchaseReceipts.map((receipt) => receipt.purchaseId)).size;
-  const currency = settings?.currencySymbol ?? 'PHP ';
-
-  await createNotificationOncePerDay({
-    shopId,
-    type: NotificationType.DAILY_SUMMARY,
-    title: 'Daily summary generated',
-    message: `Sales today: ${sales._count} transaction(s), revenue ${currency}${Number(sales._sum.totalAmount ?? 0).toFixed(2)}. Purchases received: ${purchaseCount}, spend ${currency}${purchaseSpend.toFixed(2)}.`
-  });
-
-  await prisma.activityLog.create({
-    data: {
-      shopId,
-      action: 'DAILY_SUMMARY_GENERATED',
-      entityType: 'WorkerJob',
-      entityId: jobId,
-      description: 'Worker generated the daily summary.'
-    }
-  });
-}
+const OPERATIONAL_JOB_TYPES = [WorkerJobType.LOW_STOCK_SCAN, WorkerJobType.CREDIT_REMINDER_SCAN] as const;
 
 export async function queueOperationalJobsForShop(shopId: string, userId?: string | null) {
   const now = new Date();
+  const currentHour = startOfHour(now);
+
   const queuedOrRunning = await prisma.workerJob.findMany({
     where: {
       shopId,
       status: { in: [WorkerJobStatus.QUEUED, WorkerJobStatus.RUNNING] },
-      type: { in: [WorkerJobType.LOW_STOCK_SCAN, WorkerJobType.DAILY_SUMMARY] },
+      type: { in: [...OPERATIONAL_JOB_TYPES] },
       runAt: { lte: now }
     },
     select: { type: true, createdAt: true, runAt: true }
   });
 
-  const queuedTypes = new Set<WorkerJobType>();
-  const today = startOfToday();
-  const currentHour = startOfHour(now);
+  let created = 0;
+  let skipped = 0;
 
-  for (const job of queuedOrRunning) {
-    if (job.type === WorkerJobType.LOW_STOCK_SCAN) {
-      if (job.runAt >= currentHour || job.createdAt >= currentHour) {
-        queuedTypes.add(job.type);
-      }
+  for (const type of OPERATIONAL_JOB_TYPES) {
+    const alreadyQueued = queuedOrRunning.some(
+      (job) => job.type === type && (job.runAt >= currentHour || job.createdAt >= currentHour)
+    );
+
+    if (alreadyQueued) {
+      skipped += 1;
       continue;
     }
 
-    if (job.type === WorkerJobType.DAILY_SUMMARY) {
-      if (job.runAt >= today || isSameDay(job.createdAt, now)) {
-        queuedTypes.add(job.type);
+    await prisma.workerJob.create({
+      data: {
+        shopId,
+        type,
+        createdById: userId ?? null,
+        runAt: now
       }
-    }
-  }
-
-  const data = [] as Array<{ shopId: string; type: WorkerJobType; createdById?: string | null; runAt?: Date }>;
-
-  if (!queuedTypes.has(WorkerJobType.LOW_STOCK_SCAN)) {
-    data.push({
-      shopId,
-      type: WorkerJobType.LOW_STOCK_SCAN,
-      createdById: userId ?? null,
-      runAt: now
     });
+    created += 1;
   }
 
-  if (!queuedTypes.has(WorkerJobType.DAILY_SUMMARY)) {
-    data.push({
-      shopId,
-      type: WorkerJobType.DAILY_SUMMARY,
-      createdById: userId ?? null,
-      runAt: now
-    });
-  }
-
-  if (!data.length) {
-    return { created: 0, skipped: 2 };
-  }
-
-  await prisma.workerJob.createMany({ data });
-  return { created: data.length, skipped: 2 - data.length };
+  return { created, skipped };
 }
 
 export async function recoverStaleRunningJobs() {
@@ -288,10 +211,8 @@ export async function processNextWorkerJob() {
 
     if (job.type === WorkerJobType.LOW_STOCK_SCAN) {
       await lowStockScan(job.id, job.shopId);
-    }
-
-    if (job.type === WorkerJobType.DAILY_SUMMARY) {
-      await dailySummary(job.id, job.shopId);
+    } else if (job.type === WorkerJobType.CREDIT_REMINDER_SCAN) {
+      await runCreditReminderScan(job.id, job.shopId);
     }
 
     await prisma.workerJob.update({

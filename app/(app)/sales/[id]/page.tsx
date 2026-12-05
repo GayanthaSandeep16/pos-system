@@ -7,6 +7,7 @@ import Card from '@/components/ui/Card';
 import { getAdjustmentTypeLabel, getSaleStatusLabel } from '@/lib/business-labels';
 import { getActiveShopContext } from '@/lib/auth/get-active-shop';
 import { getCustomerDisplayName } from '@/lib/customers';
+import { getDiscountLabel } from '@/lib/discounts';
 import { dateTime, money } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 import { getSaleRefundState, saleDetailInclude } from '@/lib/sale-adjustments';
@@ -89,7 +90,7 @@ export default async function SaleDetailPage({
             <div className="space-y-2 rounded-2xl bg-stone-50 p-4">
               <div className="flex justify-between"><span>Subtotal</span><span>{money(sale.subtotal.toString(), currencySymbol)}</span></div>
               <div className="flex justify-between"><span>Tax</span><span>{money(sale.taxAmount.toString(), currencySymbol)}</span></div>
-              <div className="flex justify-between"><span>Discount</span><span>-{money(sale.discountAmount.toString(), currencySymbol)}</span></div>
+              <div className="flex justify-between"><span>{getDiscountLabel({ discountType: sale.discountType, discountValue: Number(sale.discountValue) })}</span><span>-{money(sale.discountAmount.toString(), currencySymbol)}</span></div>
               <div className="flex justify-between border-t border-stone-200 pt-2 text-lg font-black"><span>Total</span><span>{money(sale.totalAmount.toString(), currencySymbol)}</span></div>
             </div>
 
@@ -107,11 +108,6 @@ export default async function SaleDetailPage({
             <div>Notes: <span className="font-semibold text-stone-900">{sale.notes ?? 'N/A'}</span></div>
             <div>Status: <span className="font-semibold text-stone-900">{getSaleStatusLabel(sale.status)}</span></div>
             <div>Credit sale: <span className="font-semibold text-stone-900">{sale.isCreditSale ? 'Yes' : 'No'}</span></div>
-            {sale.loyaltyPointsEarned > 0 || sale.loyaltyPointsRedeemed > 0 ? (
-              <div>
-                Loyalty: <span className="font-semibold text-stone-900">+{sale.loyaltyPointsEarned} earned / -{sale.loyaltyPointsRedeemed} redeemed</span>
-              </div>
-            ) : null}
             {sale.customerCreditLedger ? (
               <>
                 <div>Due date: <span className="font-semibold text-stone-900">{dateTime(sale.customerCreditLedger.dueDate)}</span></div>

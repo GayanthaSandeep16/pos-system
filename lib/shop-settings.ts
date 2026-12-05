@@ -2,7 +2,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from '@/lib/payments';
 import { roundCurrency } from '@/lib/inventory';
 
 export const TAX_MODE_OPTIONS = ['EXCLUSIVE', 'INCLUSIVE', 'NON_TAXABLE'] as const;
-export const PRINTER_CONNECTION_OPTIONS = ['USB', 'NETWORK', 'BLUETOOTH', 'MANUAL'] as const;
+export const PRINTER_CONNECTION_OPTIONS = ['USB', 'NETWORK', 'MANUAL'] as const;
 export const DEFAULT_PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'Card'];
 export const DEFAULT_TIMEZONE = 'Asia/Manila';
 export const DEFAULT_OFFLINE_STOCK_MAX_AGE_MINUTES = 240;
@@ -56,8 +56,6 @@ export function getPrinterConnectionLabel(value: PrinterConnectionValue | string
   switch (value) {
     case 'NETWORK':
       return 'Network printer';
-    case 'BLUETOOTH':
-      return 'Bluetooth printer';
     case 'MANUAL':
       return 'Manual / browser print';
     default:

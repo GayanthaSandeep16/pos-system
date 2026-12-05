@@ -4,30 +4,12 @@ import Link from 'next/link';
 import { type FormEvent, useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { summarizeConversions } from '@/lib/uom';
-import { buildVariantLabel } from '@/lib/product-merchandising';
 
 type Product = {
   id: string;
   name: string;
   stockQty: number;
   reorderPoint: number;
-  baseUnitOfMeasure?: { id: string; code: string; name: string; isBase: boolean } | null;
-  variants: Array<{
-    id: string;
-    color: string | null;
-    size: string | null;
-    flavor: string | null;
-    model: string | null;
-    sku: string | null;
-    barcode: string | null;
-  }>;
-  uomConversions: Array<{
-    id: string;
-    unitOfMeasureId: string;
-    ratioToBase: number;
-    unitOfMeasure: { id: string; code: string; name: string; isBase: boolean };
-  }>;
   isActive: boolean;
 };
 
@@ -127,7 +109,7 @@ export default function AdjustmentForm({
       {!activeProducts.length ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-5 text-sm text-stone-600">
           <div className="font-semibold text-stone-900">No products are ready for stock corrections yet.</div>
-          <div className="mt-2">Create products first, then use this screen only for exceptional corrections that do not belong in stock counts, supplier returns, or branch transfers.</div>
+          <div className="mt-2">Create products first, then use this screen only for exceptional corrections that do not belong in stock counts or supplier returns.</div>
           <div className="mt-3 flex flex-wrap gap-3">
             <Link href="/products" className="font-semibold text-emerald-700 hover:text-emerald-800">
               Open products
@@ -195,26 +177,12 @@ export default function AdjustmentForm({
 
       {selectedProduct ? (
         <div className="rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-          Selected product: <span className="font-semibold text-stone-900">{selectedProduct.name}</span> | Current stock: <span className="font-semibold text-stone-900">{selectedProduct.stockQty}</span> {selectedProduct.baseUnitOfMeasure?.name.toLowerCase() ?? 'base units'}
-          <div className="mt-1 text-xs text-stone-500">
-            {summarizeConversions(
-              selectedProduct.uomConversions.map((conversion) => ({
-                unitName: conversion.unitOfMeasure.name,
-                ratioToBase: conversion.ratioToBase
-              })),
-              selectedProduct.baseUnitOfMeasure?.name
-            )}
-          </div>
-          {selectedProduct.variants.length ? (
-            <div className="mt-1 text-xs text-stone-500">
-              Variants: {selectedProduct.variants.map((variant) => buildVariantLabel(variant) || variant.sku || variant.barcode || 'Variant').join(' • ')}
-            </div>
-          ) : null}
+          Selected: <span className="font-semibold text-stone-900">{selectedProduct.name}</span> | Current stock: <span className="font-semibold text-stone-900">{selectedProduct.stockQty}</span>
         </div>
       ) : null}
 
       <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        Use stock counts for variances, supplier returns for vendor-related removals, and branch transfers for inter-branch movement. This form is best for write-offs, internal use, and opening-balance corrections.
+        Use stock counts for variances and supplier returns for vendor-related removals. This form is best for write-offs, internal use, and opening-balance corrections.
       </div>
 
       {error ? (

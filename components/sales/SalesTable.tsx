@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import { getSaleStatusLabel } from '@/lib/business-labels';
 import { dateTime, money } from '@/lib/format';
 
@@ -21,13 +23,20 @@ export default function SalesTable({
   sales,
   currencySymbol,
   canRefundSales,
-  canVoidSales
+  canVoidSales,
+  fromValue,
+  toValue
 }: {
   sales: Sale[];
   currencySymbol: string;
   canRefundSales: boolean;
   canVoidSales: boolean;
+  fromValue: string;
+  toValue: string;
 }) {
+  const exportHref = `/api/sales/export?from=${fromValue}&to=${toValue}`;
+  const printHref = `/print/sales-history?from=${fromValue}&to=${toValue}`;
+
   return (
     <Card>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -40,6 +49,37 @@ export default function SalesTable({
           {sales.length} record(s)
         </div>
       </div>
+
+      <form action="/sales" method="GET" className="mb-4 grid gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="space-y-1 text-sm">
+          <div className="font-medium text-stone-600">From</div>
+          <Input type="date" name="from" defaultValue={fromValue} />
+        </label>
+        <label className="space-y-1 text-sm">
+          <div className="font-medium text-stone-600">To</div>
+          <Input type="date" name="to" defaultValue={toValue} />
+        </label>
+        <div className="flex items-end">
+          <button
+            type="submit"
+            className="inline-flex h-11 w-full items-center justify-center rounded-2xl bg-stone-900 px-4 text-sm font-semibold text-white transition hover:bg-stone-800"
+          >
+            Apply filter
+          </button>
+        </div>
+        <div className="flex items-end gap-2">
+          <Link href={exportHref} className="w-full">
+            <Button type="button" variant="secondary" className="w-full justify-center">
+              Export CSV
+            </Button>
+          </Link>
+          <Link href={printHref} target="_blank" className="w-full">
+            <Button type="button" variant="secondary" className="w-full justify-center">
+              Print
+            </Button>
+          </Link>
+        </div>
+      </form>
 
       <div className="mt-4 overflow-hidden rounded-[26px] border border-stone-200">
         <div className="overflow-x-auto">

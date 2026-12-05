@@ -1,3 +1,4 @@
+import type { DiscountType } from '@/lib/discounts';
 import type { PaymentMethod } from '@/lib/payments';
 
 export type OfflineQueuedSaleStatus = 'PENDING' | 'SYNCING' | 'CONFLICT' | 'ERROR';
@@ -5,7 +6,6 @@ export type OfflineQueuedSaleStatus = 'PENDING' | 'SYNCING' | 'CONFLICT' | 'ERRO
 export type OfflineSaleConflict = {
   type: 'INSUFFICIENT_STOCK' | 'PRICE_CHANGED' | 'PRODUCT_UNAVAILABLE';
   productId: string;
-  variantId: string | null;
   productName: string;
   message: string;
   requestedQty?: number;
@@ -34,11 +34,10 @@ export type OfflineReceiptSale = {
   customerPhone: string | null;
   isCreditSale: boolean;
   creditDueDate: string | null;
-  loyaltyPointsEarned: number;
-  loyaltyPointsRedeemed: number;
-  loyaltyDiscountAmount: string;
   subtotal: string;
   taxAmount: string;
+  discountType?: DiscountType;
+  discountValue?: string;
   discountAmount: string;
   totalAmount: string;
   totalPaid: string;
@@ -59,9 +58,7 @@ export type OfflineReceiptSale = {
 export type OfflineQueuedSaleItem = {
   optionId: string;
   productId: string;
-  variantId: string | null;
   productName: string;
-  variantLabel: string | null;
   qty: number;
   priceSnapshot: number | null;
 };
@@ -73,9 +70,10 @@ export type OfflineQueuedSalePayload = {
   customerId: string | null;
   customerName: string | null;
   customerPhone: string | null;
-  loyaltyPointsToRedeem: number;
   isCreditSale: boolean;
   creditDueDate: string | null;
+  discountType?: DiscountType;
+  discountValue?: number;
   discountAmount: number;
   notes: string | null;
   payments: Array<{
@@ -108,12 +106,14 @@ export type OfflineCheckoutDraft = {
     optionId: string;
     qty: number;
   }>;
-  discountAmount: string;
+  discountType?: DiscountType;
+  discountValue?: string;
+  /** Legacy drafts (before percentage discounts) stored the entered value here. */
+  discountAmount?: string;
   customerSearch: string;
   selectedCustomerId: string | null;
   customerName: string;
   customerPhone: string;
-  loyaltyPointsToRedeem: string;
   isCreditSale: boolean;
   creditDueDate: string;
   notes: string;
@@ -125,7 +125,7 @@ export type OfflineCheckoutDraft = {
   }>;
 };
 
-const STORAGE_PREFIX = 'vertex-pos';
+const STORAGE_PREFIX = 'wevontis-pos';
 
 function pad(value: number) {
   return value.toString().padStart(2, '0');

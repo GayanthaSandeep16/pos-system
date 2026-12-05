@@ -54,10 +54,6 @@ export function getInventoryMovementTypeLabel(type: string | null | undefined) {
       return 'Reason-coded stock correction';
     case 'OPENING_STOCK':
       return 'Opening stock';
-    case 'TRANSFER_OUT':
-      return 'Branch transfer sent';
-    case 'TRANSFER_IN':
-      return 'Branch transfer received';
     default:
       return humanizeEnumLabel(type);
   }
@@ -69,10 +65,6 @@ export function getStockCountStatusLabel(status: string | null | undefined) {
       return 'Planned';
     case 'IN_PROGRESS':
       return 'Counting in progress';
-    case 'SUBMITTED':
-      return 'Awaiting approval';
-    case 'APPROVED':
-      return 'Ready to post';
     case 'POSTED':
       return 'Posted to inventory';
     case 'CANCELLED':

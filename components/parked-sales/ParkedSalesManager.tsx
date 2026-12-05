@@ -35,9 +35,7 @@ type ParkedSale = {
   items: Array<{
     id: string;
     productId: string;
-    productVariantId: string | null;
     productName: string;
-    variantLabel: string | null;
     qty: number;
     unitPrice: string;
     lineTotal: string;
@@ -84,7 +82,7 @@ export default function ParkedSalesManager({
         sale.cashierEmail ?? '',
         sale.title ?? '',
         sale.quoteReference ?? '',
-        ...sale.items.map((item) => `${item.productName} ${item.variantLabel ?? ''}`)
+        ...sale.items.map((item) => item.productName)
       ]
         .join(' ')
         .toLowerCase()
@@ -199,7 +197,6 @@ export default function ParkedSalesManager({
                 {sale.items.map((item) => (
                   <div key={item.id} className="rounded-[20px] border border-stone-200 bg-white px-4 py-3">
                     <div className="font-semibold text-stone-900">{item.productName}</div>
-                    <div className="mt-1 text-sm text-stone-500">{item.variantLabel ?? 'Base item'}</div>
                     <div className="mt-3 flex items-center justify-between text-sm"><span className="text-stone-500">Qty</span><span className="font-semibold text-stone-900">{item.qty}</span></div>
                     <div className="mt-1 flex items-center justify-between text-sm"><span className="text-stone-500">Unit</span><span className="font-semibold text-stone-900">{money(item.unitPrice, currencySymbol)}</span></div>
                     <div className="mt-1 flex items-center justify-between text-sm"><span className="text-stone-500">Line total</span><span className="font-semibold text-stone-900">{money(item.lineTotal, currencySymbol)}</span></div>

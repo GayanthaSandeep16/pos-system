@@ -7,23 +7,16 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import {
-  REGISTER_DENOMINATIONS,
-  calculateDenominationTotal,
-  createEmptyDenominationSnapshot,
-  getCashMovementLabel,
-  type RegisterDenominationSnapshot
+  getCashMovementLabel
 } from '@/lib/register';
 import { dateTime, money } from '@/lib/format';
 import { SerializedActiveCashSession, SerializedCashSession } from '@/lib/serializers/register';
 
-type CountMethod = 'DENOMINATION' | 'MANUAL';
 type MovementType = 'PAYOUT' | 'CASH_DROP' | 'PETTY_CASH';
 
 type SessionForm = {
-  countMethod: CountMethod;
   closingActual: string;
   notes: string;
-  denominationBreakdown: RegisterDenominationSnapshot;
   movementType: MovementType;
   movementAmount: string;
   movementNote: string;
@@ -34,16 +27,9 @@ type SessionForms = Record<string, SessionForm>;
 const MOVEMENT_OPTIONS: MovementType[] = ['PAYOUT', 'CASH_DROP', 'PETTY_CASH'];
 
 function createInitialForm(session: SerializedActiveCashSession): SessionForm {
-  const denominationBreakdown =
-    session.denominationBreakdown && Object.values(session.denominationBreakdown).some((value) => value > 0)
-      ? session.denominationBreakdown
-      : createEmptyDenominationSnapshot();
-
   return {
-    countMethod: 'DENOMINATION',
     closingActual: session.expectedCash,
     notes: '',
-    denominationBreakdown,
     movementType: 'PAYOUT',
     movementAmount: '',
     movementNote: ''
@@ -97,31 +83,6 @@ export default function RegisterCloseManager({
         ...patch
       }
     }));
-  }
-
-  function updateDenomination(
-    sessionId: string,
-    denominationKey: string,
-    value: string
-  ) {
-    const count = Math.max(0, Math.floor(Number(value) || 0));
-    setForms((current) => {
-      const form = current[sessionId];
-      const nextBreakdown = {
-        ...form.denominationBreakdown,
-        [denominationKey]: count
-      };
-      const countedTotal = calculateDenominationTotal(nextBreakdown).toFixed(2);
-
-      return {
-        ...current,
-        [sessionId]: {
-          ...form,
-          denominationBreakdown: nextBreakdown,
-          closingActual: form.countMethod === 'DENOMINATION' ? countedTotal : form.closingActual
-        }
-      };
-    });
   }
 
   async function recordMovement(session: SerializedActiveCashSession) {
@@ -183,8 +144,8 @@ export default function RegisterCloseManager({
       return;
     }
 
-    if (form.countMethod === 'MANUAL' && (!form.closingActual || Number(form.closingActual) < 0)) {
-      setError('Enter a valid manual closing amount.');
+    if (!form.closingActual || Number(form.closingActual) < 0) {
+      setError('Enter a valid closing cash amount.');
       return;
     }
 
@@ -195,8 +156,7 @@ export default function RegisterCloseManager({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         closingActual: Number(form.closingActual),
-        denominationBreakdown:
-          form.countMethod === 'DENOMINATION' ? form.denominationBreakdown : null,
+        denominationBreakdown: null,
         notes: form.notes || null
       })
     });
@@ -261,7 +221,7 @@ export default function RegisterCloseManager({
             <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-700">Drawer closeout</div>
             <h2 className="mt-2 text-2xl font-black text-stone-950">Close active register sessions</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-500">
-              Count denominations, log non-sale cash movements, compare expected versus actual cash, and hand off a print-ready Z-read for manager review.
+              Log non-sale cash movements, enter the actual cash in drawer, compare against expected, and hand off a print-ready Z-read for manager review.
             </p>
           </div>
 
@@ -277,7 +237,6 @@ export default function RegisterCloseManager({
 
       {sessions.map((session) => {
         const form = forms[session.id];
-        const countedTotal = calculateDenominationTotal(form?.denominationBreakdown ?? createEmptyDenominationSnapshot());
         const actual = Number(form?.closingActual ?? 0);
         const expected = Number(session.expectedCash);
         const variance = Number((actual - expected).toFixed(2));
@@ -327,79 +286,24 @@ export default function RegisterCloseManager({
                       <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-400">Counted cash</div>
                       <div className="mt-1 text-xl font-black text-stone-950">{money(actual, currencySymbol)}</div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => updateForm(session.id, { countMethod: 'DENOMINATION', closingActual: countedTotal.toFixed(2) })}
-                        className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${form.countMethod === 'DENOMINATION' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50'}`}
-                      >
-                        Denomination count
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateForm(session.id, { countMethod: 'MANUAL' })}
-                        className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${form.countMethod === 'MANUAL' ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50'}`}
-                      >
-                        Manual amount
-                      </button>
+                    <div className="rounded-[20px] border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">
+                      <span className={variance > 0 ? 'text-emerald-700' : variance < 0 ? 'text-red-700' : 'text-stone-500'}>
+                        {variance > 0 ? 'Over' : variance < 0 ? 'Short' : 'Balanced'} {variance !== 0 ? money(Math.abs(variance), currencySymbol) : ''}
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <div className="rounded-[22px] border border-stone-200 bg-white px-4 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Denomination total</div>
-                      <div className="mt-1 text-lg font-black text-stone-950">{money(countedTotal, currencySymbol)}</div>
-                    </div>
-                    <div className="rounded-[22px] border border-stone-200 bg-white px-4 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Over / short</div>
-                      <div className={`mt-1 text-lg font-black ${variance > 0 ? 'text-emerald-700' : variance < 0 ? 'text-red-700' : 'text-stone-950'}`}>
-                        {money(variance, currencySymbol)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {REGISTER_DENOMINATIONS.map((denomination) => {
-                      const key = denomination.value.toFixed(2);
-                      const count = form.denominationBreakdown[key] ?? 0;
-                      return (
-                        <div key={key} className="rounded-[22px] border border-stone-200 bg-white px-4 py-3">
-                          <div className="text-sm font-semibold text-stone-900">{denomination.label}</div>
-                          <div className="mt-1 text-xs text-stone-500">{money(denomination.value, currencySymbol)} each</div>
-                          <div className="mt-3 flex items-center gap-3">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={String(count)}
-                              onChange={(event) => updateDenomination(session.id, key, event.target.value)}
-                            />
-                            <div className="min-w-[88px] text-right text-sm font-semibold text-stone-700">
-                              {money(denomination.value * count, currencySymbol)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
                   </div>
 
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     <div>
-                      <label className="mb-2 block text-sm font-semibold text-stone-700">Actual counted cash</label>
+                      <label className="mb-2 block text-sm font-semibold text-stone-700">Actual cash in drawer</label>
                       <Input
                         type="number"
                         min="0"
                         step="0.01"
-                        value={form.countMethod === 'DENOMINATION' ? countedTotal.toFixed(2) : form.closingActual}
+                        value={form.closingActual}
                         onChange={(event) => updateForm(session.id, { closingActual: event.target.value })}
-                        disabled={form.countMethod === 'DENOMINATION'}
                         required
                       />
-                      <div className="mt-2 text-xs text-stone-500">
-                        {form.countMethod === 'DENOMINATION'
-                          ? 'The closeout total is being driven by the denomination counter.'
-                          : 'Use manual count only when denomination entry is not practical.'}
-                      </div>
                     </div>
                     <div>
                       <label className="mb-2 block text-sm font-semibold text-stone-700">Closeout notes</label>

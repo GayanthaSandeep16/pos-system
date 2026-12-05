@@ -12,10 +12,10 @@ import {
 describe('offline checkout helpers', () => {
   it('builds stable storage keys per shop and user', () => {
     expect(buildOfflineCheckoutDraftStorageKey('shop-1', 'user-1')).toBe(
-      'vertex-pos:checkout-draft:shop-1:user-1'
+      'wevontis-pos:checkout-draft:shop-1:user-1'
     );
     expect(buildOfflineSalesQueueStorageKey('shop-1', 'user-1')).toBe(
-      'vertex-pos:sales-queue:shop-1:user-1'
+      'wevontis-pos:sales-queue:shop-1:user-1'
     );
   });
 

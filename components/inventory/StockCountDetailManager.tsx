@@ -10,7 +10,7 @@ import Input from '@/components/ui/Input';
 import { getStockCountStatusLabel } from '@/lib/business-labels';
 import { dateTime, shortDate } from '@/lib/format';
 
-type StockCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'POSTED' | 'CANCELLED';
+type StockCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'POSTED' | 'CANCELLED';
 type ShopRole = 'CASHIER' | 'MANAGER' | 'ADMIN';
 
 type StockCountItem = {
@@ -30,16 +30,11 @@ type StockCountDetail = {
   id: string;
   shopId: string;
   createdByUserId: string;
-  approvedByUserId: string | null;
   referenceNumber: string;
   title: string | null;
   status: StockCountStatus;
-  isBlind: boolean;
-  revealBlindQuantities: boolean;
   notes: string | null;
   startedAt: string | null;
-  submittedAt: string | null;
-  approvedAt: string | null;
   postedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -48,11 +43,6 @@ type StockCountDetail = {
     name: string | null;
     email: string;
   };
-  approvedByUser: {
-    id: string;
-    name: string | null;
-    email: string;
-  } | null;
   itemCount: number;
   countedItemCount: number;
   items: StockCountItem[];
@@ -67,45 +57,30 @@ function toneForStatus(status: StockCountStatus) {
   switch (status) {
     case 'POSTED':
       return 'emerald';
-    case 'APPROVED':
-      return 'blue';
-    case 'SUBMITTED':
-      return 'amber';
     case 'CANCELLED':
       return 'red';
+    case 'IN_PROGRESS':
+      return 'amber';
     default:
       return 'stone';
   }
 }
 
 function varianceTone(varianceQty: number) {
-  if (varianceQty > 0) {
-    return 'text-emerald-700';
-  }
-
-  if (varianceQty < 0) {
-    return 'text-red-700';
-  }
-
+  if (varianceQty > 0) return 'text-emerald-700';
+  if (varianceQty < 0) return 'text-red-700';
   return 'text-stone-600';
 }
 
 function formatVariance(varianceQty: number) {
-  if (varianceQty > 0) {
-    return `+${varianceQty}`;
-  }
-
-  return String(varianceQty);
+  return varianceQty > 0 ? `+${varianceQty}` : String(varianceQty);
 }
 
 function createDraftLines(items: StockCountItem[]) {
   return Object.fromEntries(
     items.map((item) => [
       item.id,
-      {
-        actualQty: item.actualQty,
-        note: item.note ?? ''
-      }
+      { actualQty: item.actualQty, note: item.note ?? '' }
     ])
   ) as Record<string, DraftLine>;
 }
@@ -126,23 +101,18 @@ export default function StockCountDetailManager({
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [loadingAction, setLoadingAction] = useState<'SAVE' | 'SUBMIT' | 'APPROVE' | 'POST' | 'CANCEL' | null>(null);
+  const [loadingAction, setLoadingAction] = useState<'SAVE' | 'POST' | 'CANCEL' | null>(null);
 
   const canManageApproval = currentRole === 'MANAGER' || currentRole === 'ADMIN';
   const editable = ['DRAFT', 'IN_PROGRESS'].includes(stockCount.status) && (stockCount.createdByUserId === currentUserId || canManageApproval);
-  const canSubmit = editable && stockCount.itemCount > 0;
-  const canApprove = stockCount.status === 'SUBMITTED' && canManageApproval;
-  const canPost = stockCount.status === 'APPROVED' && canManageApproval && !stockCount.postedAt;
+  const canPost = ['DRAFT', 'IN_PROGRESS'].includes(stockCount.status) && canManageApproval && !stockCount.postedAt;
   const canCancel =
     !['POSTED', 'CANCELLED'].includes(stockCount.status) &&
     (stockCount.createdByUserId === currentUserId || canManageApproval);
 
   const filteredItems = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) {
-      return stockCount.items;
-    }
-
+    if (!term) return stockCount.items;
     return stockCount.items.filter((item) =>
       [item.productNameSnapshot, item.skuSnapshot ?? ''].join(' ').toLowerCase().includes(term)
     );
@@ -167,7 +137,6 @@ export default function StockCountDetailManager({
     if (!response.ok || !data?.stockCount) {
       throw new Error(data?.error ?? fallbackMessage);
     }
-
     setStockCount(data.stockCount);
     setSheetNotes(data.stockCount.notes ?? '');
     setDraftLines(createDraftLines(data.stockCount.items));
@@ -195,9 +164,7 @@ export default function StockCountDetailManager({
       });
 
       await applyResponse(response, 'Unable to save stock count.');
-      if (showSuccessMessage) {
-        setSuccess('Count sheet saved.');
-      }
+      if (showSuccessMessage) setSuccess('Count sheet saved.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to save stock count.');
       throw saveError;
@@ -206,13 +173,13 @@ export default function StockCountDetailManager({
     }
   }
 
-  async function runTransition(action: 'SUBMIT' | 'APPROVE' | 'POST' | 'CANCEL') {
+  async function runTransition(action: 'POST' | 'CANCEL') {
     setLoadingAction(action);
     setError('');
     setSuccess('');
 
     try {
-      if (action === 'SUBMIT' && editable) {
+      if (action === 'POST' && editable) {
         await saveSheet(false);
         setLoadingAction(action);
       }
@@ -225,13 +192,7 @@ export default function StockCountDetailManager({
 
       await applyResponse(response, 'Unable to update stock count.');
       setSuccess(
-        action === 'SUBMIT'
-          ? 'Stock count submitted for approval.'
-          : action === 'APPROVE'
-            ? 'Stock count approved.'
-            : action === 'POST'
-              ? 'Variances posted to inventory.'
-              : 'Stock count cancelled.'
+        action === 'POST' ? 'Variances posted to inventory.' : 'Stock count cancelled.'
       );
     } catch (transitionError) {
       setError(transitionError instanceof Error ? transitionError.message : 'Unable to update stock count.');
@@ -252,10 +213,7 @@ export default function StockCountDetailManager({
                 {stockCount.title ?? 'Untitled stock count'}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge tone={toneForStatus(stockCount.status)}>{getStockCountStatusLabel(stockCount.status)}</Badge>
-              {stockCount.isBlind ? <Badge tone="stone">Blind</Badge> : null}
-            </div>
+            <Badge tone={toneForStatus(stockCount.status)}>{getStockCountStatusLabel(stockCount.status)}</Badge>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -268,38 +226,21 @@ export default function StockCountDetailManager({
             </div>
             <div className="rounded-[24px] border border-stone-200 bg-stone-50 px-4 py-4">
               <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">Variance lines</div>
-              <div className="mt-2 text-3xl font-black text-stone-950">
-                {stockCount.revealBlindQuantities ? draftVarianceLineCount : 'Hidden'}
-              </div>
-              <div className="mt-1 text-sm text-stone-500">
-                {stockCount.revealBlindQuantities ? 'Lines currently off from expectation' : 'Blind count is still unreconciled'}
-              </div>
+              <div className="mt-2 text-3xl font-black text-stone-950">{draftVarianceLineCount}</div>
+              <div className="mt-1 text-sm text-stone-500">Lines currently off from expectation</div>
             </div>
           </div>
 
           <div className="rounded-[24px] border border-stone-200 bg-stone-50 px-4 py-4 text-sm text-stone-600">
             <div>Created by <span className="font-semibold text-stone-900">{stockCount.createdByUser.name ?? stockCount.createdByUser.email}</span> on <span className="font-semibold text-stone-900">{dateTime(stockCount.createdAt)}</span></div>
             <div className="mt-2">
-              {stockCount.approvedByUser
-                ? <>Approved by <span className="font-semibold text-stone-900">{stockCount.approvedByUser.name ?? stockCount.approvedByUser.email}</span> on <span className="font-semibold text-stone-900">{stockCount.approvedAt ? dateTime(stockCount.approvedAt) : 'N/A'}</span></>
-                : 'Approval has not been completed yet.'}
-            </div>
-            <div className="mt-2">
               {stockCount.postedAt
                 ? <>Posted to inventory on <span className="font-semibold text-stone-900">{dateTime(stockCount.postedAt)}</span></>
-                : stockCount.submittedAt
-                  ? <>Submitted on <span className="font-semibold text-stone-900">{dateTime(stockCount.submittedAt)}</span></>
-                  : stockCount.startedAt
-                    ? <>Started on <span className="font-semibold text-stone-900">{dateTime(stockCount.startedAt)}</span></>
-                    : 'Counting has not started yet.'}
+                : stockCount.startedAt
+                  ? <>Started on <span className="font-semibold text-stone-900">{dateTime(stockCount.startedAt)}</span></>
+                  : 'Counting has not started yet.'}
             </div>
           </div>
-
-          {stockCount.isBlind && !stockCount.revealBlindQuantities ? (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-              Blind count mode is active. Expected quantities and variances stay hidden until the count is submitted for reconciliation.
-            </div>
-          ) : null}
 
           <div className="space-y-3">
             <label className="text-sm font-semibold text-stone-700">Count notes</label>
@@ -324,40 +265,15 @@ export default function StockCountDetailManager({
 
           <div className="flex flex-wrap gap-3">
             {editable ? (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={loadingAction !== null}
-                onClick={() => void saveSheet()}
-              >
+              <Button type="button" variant="secondary" disabled={loadingAction !== null} onClick={() => void saveSheet()}>
                 {loadingAction === 'SAVE' ? 'Saving...' : 'Save sheet'}
-              </Button>
-            ) : null}
-
-            {canSubmit ? (
-              <Button
-                type="button"
-                disabled={loadingAction !== null || draftCountedItemCount !== stockCount.itemCount}
-                onClick={() => void runTransition('SUBMIT')}
-              >
-                {loadingAction === 'SUBMIT' ? 'Submitting...' : 'Submit for approval'}
-              </Button>
-            ) : null}
-
-            {canApprove ? (
-              <Button
-                type="button"
-                disabled={loadingAction !== null}
-                onClick={() => void runTransition('APPROVE')}
-              >
-                {loadingAction === 'APPROVE' ? 'Approving...' : 'Approve count'}
               </Button>
             ) : null}
 
             {canPost ? (
               <Button
                 type="button"
-                disabled={loadingAction !== null}
+                disabled={loadingAction !== null || draftCountedItemCount !== stockCount.itemCount}
                 onClick={() => void runTransition('POST')}
               >
                 {loadingAction === 'POST' ? 'Posting...' : 'Post variances'}
@@ -365,12 +281,7 @@ export default function StockCountDetailManager({
             ) : null}
 
             {canCancel ? (
-              <Button
-                type="button"
-                variant="danger"
-                disabled={loadingAction !== null}
-                onClick={() => void runTransition('CANCEL')}
-              >
+              <Button type="button" variant="danger" disabled={loadingAction !== null} onClick={() => void runTransition('CANCEL')}>
                 {loadingAction === 'CANCEL' ? 'Cancelling...' : 'Cancel count'}
               </Button>
             ) : null}
@@ -387,7 +298,7 @@ export default function StockCountDetailManager({
               <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-400">Count sheet</div>
               <h2 className="mt-2 text-2xl font-black text-stone-950">Per-product count entry</h2>
               <p className="mt-2 text-sm leading-6 text-stone-500">
-                Count each product once, add notes where needed, and reconcile only through the approval and posting flow.
+                Count each product once, add notes where needed, then post variances directly to inventory.
               </p>
             </div>
             <div className="w-full max-w-xs">
@@ -424,9 +335,7 @@ export default function StockCountDetailManager({
                           <div className="mt-1 text-xs text-stone-500">Created {shortDate(item.createdAt)}</div>
                         </td>
                         <td className="px-4 py-4 text-stone-600">{item.skuSnapshot ?? 'N/A'}</td>
-                        <td className="px-4 py-4 text-stone-600">
-                          {stockCount.revealBlindQuantities ? item.expectedQty : 'Hidden'}
-                        </td>
+                        <td className="px-4 py-4 text-stone-600">{item.expectedQty}</td>
                         <td className="px-4 py-4">
                           {editable ? (
                             <Input
@@ -451,8 +360,8 @@ export default function StockCountDetailManager({
                           )}
                         </td>
                         <td className="px-4 py-4">
-                          <div className={`font-semibold ${stockCount.revealBlindQuantities ? varianceTone(varianceQty) : 'text-stone-500'}`}>
-                            {stockCount.revealBlindQuantities ? formatVariance(varianceQty) : 'Hidden'}
+                          <div className={`font-semibold ${varianceTone(varianceQty)}`}>
+                            {actualQty !== null ? formatVariance(varianceQty) : '—'}
                           </div>
                         </td>
                         <td className="min-w-[220px] px-4 py-4">
@@ -462,10 +371,7 @@ export default function StockCountDetailManager({
                               onChange={(event) =>
                                 setDraftLines((current) => ({
                                   ...current,
-                                  [item.id]: {
-                                    ...current[item.id],
-                                    note: event.target.value
-                                  }
+                                  [item.id]: { ...current[item.id], note: event.target.value }
                                 }))
                               }
                               placeholder="Optional count note"

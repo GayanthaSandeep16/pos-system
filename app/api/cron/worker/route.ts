@@ -1,23 +1,31 @@
+import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { processWorkerBatch, queueOperationalJobsForShop, recoverStaleRunningJobs } from '@/lib/worker';
 
+function secretsMatch(provided: string, expected: string) {
+  const providedBuffer = Buffer.from(provided);
+  const expectedBuffer = Buffer.from(expected);
+  return providedBuffer.length === expectedBuffer.length && timingSafeEqual(providedBuffer, expectedBuffer);
+}
+
 function isAuthorized(request: Request) {
-  const secret = process.env.WORKER_CRON_SECRET;
+  // Vercel Cron sends `Authorization: Bearer ${CRON_SECRET}` automatically when CRON_SECRET is set.
+  const secret = process.env.WORKER_CRON_SECRET || process.env.CRON_SECRET;
   if (!secret) {
     return false;
   }
 
   const authHeader = request.headers.get('authorization');
-  if (authHeader === `Bearer ${secret}`) {
+  if (authHeader?.startsWith('Bearer ') && secretsMatch(authHeader.slice('Bearer '.length), secret)) {
     return true;
   }
 
   const headerSecret = request.headers.get('x-worker-cron-secret');
-  return headerSecret === secret;
+  return headerSecret !== null && secretsMatch(headerSecret, secret);
 }
 
-export async function POST(request: Request) {
+async function runCronWorker(request: Request) {
   try {
     if (!isAuthorized(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -53,4 +61,13 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+// Vercel Cron invokes scheduled routes with GET; keep POST for manual/external triggers.
+export async function GET(request: Request) {
+  return runCronWorker(request);
+}
+
+export async function POST(request: Request) {
+  return runCronWorker(request);
 }

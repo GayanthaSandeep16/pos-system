@@ -6,7 +6,6 @@ import {
   cleanupExpiredParkedSales,
   serializeParkedSale
 } from '@/lib/parked-sales';
-import { buildVariantLabel } from '@/lib/product-merchandising';
 import { prisma } from '@/lib/prisma';
 import { getActiveCashSession } from '@/lib/register';
 import { sanitizeDefaultPaymentMethods } from '@/lib/shop-settings';
@@ -14,24 +13,16 @@ import { sanitizeDefaultPaymentMethods } from '@/lib/shop-settings';
 type CheckoutProduct = {
   id: string;
   productId: string;
-  variantId: string | null;
   name: string;
-  variantLabel: string | null;
   barcode: string | null;
   sku: string | null;
   price: string;
   stockQty: number;
   categoryId: string | null;
-  imageUrl: string | null;
   category: {
     id: string;
     name: string;
   } | null;
-  uomConversions: Array<{
-    id: string;
-    ratioToBase: number;
-    unitOfMeasure: { id: string; name: string; code: string };
-  }>;
 };
 
 type CheckoutCustomer = {
@@ -43,7 +34,6 @@ type CheckoutCustomer = {
   contactPerson: string | null;
   phone: string | null;
   email: string | null;
-  loyaltyBalance: number;
   receivableBalance: string;
   lastPurchaseAt: string | null;
 };
@@ -64,21 +54,6 @@ export default async function CheckoutPage() {
             name: true
           }
         },
-        variants: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'asc' }
-        },
-        images: {
-          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-          take: 1
-        },
-        uomConversions: {
-          include: {
-            unitOfMeasure: {
-              select: { id: true, name: true, code: true }
-            }
-          }
-        }
       }
     }),
     prisma.category.findMany({
@@ -101,13 +76,6 @@ export default async function CheckoutPage() {
         contactPerson: true,
         phone: true,
         email: true,
-        loyaltyLedger: {
-          select: {
-            balanceAfter: true
-          },
-          orderBy: [{ createdAt: 'desc' }],
-          take: 1
-        },
         creditLedgers: {
           where: {
             status: {
@@ -168,57 +136,22 @@ export default async function CheckoutPage() {
       />
 
       <CheckoutClient
-        products={products.flatMap<CheckoutProduct>((product) => {
-          const uomConversions = product.uomConversions.map((c) => ({
-            id: c.id,
-            ratioToBase: Number(c.ratioToBase),
-            unitOfMeasure: { id: c.unitOfMeasure.id, name: c.unitOfMeasure.name, code: c.unitOfMeasure.code }
-          }));
-
-          if (product.variants.length) {
-            return product.variants.map((variant) => ({
-              id: variant.id,
-              productId: product.id,
-              variantId: variant.id,
-              name: product.name,
-              variantLabel: buildVariantLabel(variant) || null,
-              barcode: variant.barcode,
-              sku: variant.sku,
-              price: variant.priceOverride?.toString() ?? product.price.toString(),
-              stockQty: Number(product.stockQty),
-              categoryId: product.categoryId,
-              imageUrl: product.images[0]?.imageUrl ?? null,
-              category: product.category
-                ? {
-                    id: product.category.id,
-                    name: product.category.name
-                  }
-                : null,
-              uomConversions
-            }));
-          }
-
-          return [{
-            id: product.id,
-            productId: product.id,
-            variantId: null,
-            name: product.name,
-            variantLabel: null,
-            barcode: product.barcode,
-            sku: product.sku,
-            price: product.price.toString(),
-            stockQty: Number(product.stockQty),
-            categoryId: product.categoryId,
-            imageUrl: product.images[0]?.imageUrl ?? null,
-            category: product.category
-              ? {
-                  id: product.category.id,
-                  name: product.category.name
-                }
-              : null,
-            uomConversions
-          }];
-        })}
+        products={products.map<CheckoutProduct>((product) => ({
+          id: product.id,
+          productId: product.id,
+          name: product.name,
+          barcode: product.barcode,
+          sku: product.sku,
+          price: product.price.toString(),
+          stockQty: Number(product.stockQty),
+          categoryId: product.categoryId,
+          category: product.category
+            ? {
+                id: product.category.id,
+                name: product.category.name
+              }
+            : null
+        }))}
         categories={categories}
         customers={customers.map<CheckoutCustomer>((customer) => ({
           id: customer.id,
@@ -229,7 +162,6 @@ export default async function CheckoutPage() {
           contactPerson: customer.contactPerson,
           phone: customer.phone,
           email: customer.email,
-          loyaltyBalance: customer.loyaltyLedger[0]?.balanceAfter ?? 0,
           receivableBalance: customer.creditLedgers
             .reduce((sum, ledger) => sum + Number(ledger.balance.toString()), 0)
             .toString(),
@@ -257,7 +189,6 @@ export default async function CheckoutPage() {
         receiptHeader={settings?.receiptHeader ?? null}
         receiptFooter={settings?.receiptFooter ?? null}
         receiptWidth={settings?.receiptWidth === '58mm' ? '58mm' : '80mm'}
-        loyaltyEnabled={settings?.loyaltyEnabled ?? true}
         initialParkedSales={parkedSales.map(serializeParkedSale)}
       />
     </div>

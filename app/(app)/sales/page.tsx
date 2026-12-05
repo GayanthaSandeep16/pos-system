@@ -1,15 +1,28 @@
 import AppHeader from '@/components/layout/AppHeader';
 import SalesTable from '@/components/sales/SalesTable';
 import { getActiveShopContext } from '@/lib/auth/get-active-shop';
+import { parseReportFilters } from '@/lib/reporting';
 import { prisma } from '@/lib/prisma';
 
-export default async function SalesPage() {
+export default async function SalesPage({
+  searchParams
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { shopId, permissions } = await getActiveShopContext();
+  const filters = await parseReportFilters(searchParams);
+
   const [sales, settings] = await Promise.all([
     prisma.sale.findMany({
-      where: { shopId },
+      where: {
+        shopId,
+        createdAt: {
+          gte: filters.from,
+          lte: filters.to
+        }
+      },
       orderBy: { createdAt: 'desc' },
-      take: 75
+      take: 500
     }),
     prisma.shopSetting.findUnique({ where: { shopId } })
   ]);
@@ -29,6 +42,8 @@ export default async function SalesPage() {
         currencySymbol={settings?.currencySymbol ?? '₱'}
         canRefundSales={permissions.REFUND_SALES}
         canVoidSales={permissions.VOID_SALES}
+        fromValue={filters.fromValue}
+        toValue={filters.toValue}
       />
     </div>
   );

@@ -7,11 +7,8 @@ export async function POST(request: Request) {
   try {
     const { shopId, userId } = await requireRole('MANAGER');
 
-    await prisma.workerJob.createMany({
-      data: [
-        { shopId, type: 'LOW_STOCK_SCAN', createdById: userId },
-        { shopId, type: 'DAILY_SUMMARY', createdById: userId }
-      ]
+    await prisma.workerJob.create({
+      data: { shopId, type: 'LOW_STOCK_SCAN', createdById: userId }
     });
 
     const referer = request.headers.get('referer');

@@ -8,7 +8,6 @@ import { prisma } from '@/lib/prisma';
 import { getShopTypeDefaults, INVENTORY_REASON_PRESETS } from '@/lib/shop-config';
 import { sanitizeDefaultPaymentMethods } from '@/lib/shop-settings';
 import { slugify } from '@/lib/slug';
-import { DEFAULT_UNITS_OF_MEASURE } from '@/lib/uom';
 
 async function uniqueSlug(name: string) {
   const base = slugify(name) || 'shop';
@@ -137,28 +136,7 @@ export async function POST(request: Request) {
           lowStockThreshold: parsed.data.lowStockThreshold,
           openingFloatRequired: parsed.data.openingFloatRequired,
           openingFloatAmount: parsed.data.openingFloatAmount,
-          batchTrackingEnabled: shopTypeDefaults.batchTrackingEnabled,
-          expiryTrackingEnabled: shopTypeDefaults.expiryTrackingEnabled,
-          fefoEnabled: shopTypeDefaults.fefoEnabled,
-          expiryAlertDays: shopTypeDefaults.expiryAlertDays,
           lowStockEnabled: true
-        }
-      });
-
-      await tx.unitOfMeasure.createMany({
-        data: DEFAULT_UNITS_OF_MEASURE.map((unit) => ({
-          shopId: shop.id,
-          code: unit.code,
-          name: unit.name,
-          isBase: unit.isBase,
-          isActive: true
-        }))
-      });
-
-      const pieceUnit = await tx.unitOfMeasure.findFirstOrThrow({
-        where: {
-          shopId: shop.id,
-          code: 'PIECE'
         }
       });
 
@@ -224,16 +202,13 @@ export async function POST(request: Request) {
           data: {
             shopId: shop.id,
             categoryId,
-            baseUnitOfMeasureId: pieceUnit.id,
             name: product.name,
             sku: normalizeText(product.sku),
             barcode: normalizeText(product.barcode),
             cost: product.cost,
             price: product.price,
             stockQty: product.stockQty,
-            reorderPoint: product.reorderPoint,
-            trackBatches: product.trackBatches ?? shopTypeDefaults.batchTrackingEnabled,
-            trackExpiry: product.trackExpiry ?? shopTypeDefaults.expiryTrackingEnabled
+            reorderPoint: product.reorderPoint
           }
         });
 
